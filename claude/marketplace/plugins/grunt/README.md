@@ -37,7 +37,7 @@ Set in `~/.claude/settings.json` under `env`:
 | `GRUNT_MIN_LINES` | `1000` | Block reads above this line count |
 | `GRUNT_MAX_BYTES` | `6000` | Cap on capped command stdout; the full output stays on disk and the cut is marked |
 | `GRUNT_MODEL` | unset | bulk-read model; unset uses your configured `command-code` model |
-| `GRUNT_CODER_MODEL` | `deepseek/deepseek-v4.1-flash-fast` | code-write model |
+| `GRUNT_CODER_MODEL` | `deepseek/deepseek-v4.1-flash` | code-write model |
 | `GRUNT_REVIEW_MODEL` | `gpt-6.2-sol` | Sol's codex model |
 | `GRUNT_FALLBACK_MODEL` | `deepseek/deepseek-v4.1-flash` | review model when Sol fails, run at high effort |
 | `GRUNT_SANDBOX` | `1` | macOS OS sandbox fencing worker writes to the worktree |
