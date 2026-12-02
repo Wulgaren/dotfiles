@@ -9,7 +9,7 @@ Two paths:
 
 The read guard runs in Claude Code. The plugin's `hooks/hooks.json` wires `guard-read` into `PreToolUse`, and its `skills/` carries bulk-reader and code-writer. `link.sh` fans those skills out to `~/.agents/skills`, so Command Code loads them too.
 
-A `PreToolUse` hook routes reads two ways. Whole-file reads over `GRUNT_MIN_LINES` (default 1000) are blocked with a pointer to the skill, and generated files (lockfiles, minified assets, `node_modules`, `dist`) are blocked with a "use rg" message. Targeted reads (`offset`/`limit`) pass through.
+A `PreToolUse` hook routes reads two ways. Whole-file reads over `GRUNT_MIN_LINES` (default 400) are blocked with a pointer to the skill, and generated files (lockfiles, minified assets, `node_modules`, `dist`) are blocked with a "use rg" message. Ranges wider than the limit are blocked with the same pointer: `Read` with `offset`/`limit`, and `sed -n A,Bp` (chains and pipes included). Narrower ranges pass through. A per-session budget stops an agent from dodging a blocked range by splitting it: the allowed range reads of one large file add up, and once they pass `GRUNT_MIN_LINES` lines of that file the session is blocked. Editing the file (`Edit`, `Write`, `MultiEdit`) resets its count; without a `session_id` the budget is off.
 
 Shell output is capped at `GRUNT_MAX_BYTES` (default 6000). The hook rewrites the command so it still runs once, keeps the first 6000 bytes of stdout, saves the full output in the session scratchpad, and appends a marker with the full size and the file path. stderr and the exit code pass through unchanged. It covers read-shaped commands (`sed -n 100,260p f`, `cat a; head -n 40 b`) and commands that dump text (`rg`, `find`, `git`, tests, logs, `npm`). Read-shaped commands come back with `permissionDecision: allow`; every other capped command is only rewritten, so the normal permission flow still applies. Commands that stream indefinitely (`tail -f`, `--watch`, background jobs) are left alone.
 
@@ -34,7 +34,7 @@ Set in `~/.claude/settings.json` under `env`:
 
 | Var | Default | Meaning |
 |---|---|---|
-| `GRUNT_MIN_LINES` | `1000` | Block reads above this line count |
+| `GRUNT_MIN_LINES` | `400` | Block whole-file reads and line ranges above this line count |
 | `GRUNT_MAX_BYTES` | `6000` | Cap on capped command stdout; the full output stays on disk and the cut is marked |
 | `GRUNT_MODEL` | unset | bulk-read model; unset uses your configured `command-code` model |
 | `GRUNT_CODER_MODEL` | `deepseek/deepseek-v4.1-flash` | code-write model |
@@ -69,7 +69,7 @@ timestamp  mode  detail  lines  bytes  tokens_avoided  seconds  worker_in  worke
 
 `tokens_avoided` is `bytes / 4`, a rough stand-in for what the main model would have read.
 
-Guard rows stop after `detail`: `blocked-bulk` and `blocked-generated` from the whole-file rule, `capped-read` and `capped-output` from the cap. Both cap modes leave `lines`, `bytes` and `tokens_avoided` empty, because the cap keeps the output instead of estimating it.
+Guard rows stop after `detail`: `blocked-bulk` and `blocked-generated` from the whole-file rule, `blocked-range` from a wide line range, `blocked-budget` from the session budget, `capped-read` and `capped-output` from the cap. Both cap modes leave `lines`, `bytes` and `tokens_avoided` empty, because the cap keeps the output instead of estimating it.
 
 ## Limits
 

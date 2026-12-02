@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
-# PreToolUse guard for reads. Three rules:
+# PreToolUse guard for reads. Four rules:
 #
-# 1. Whole-file reads over GRUNT_MIN_LINES (default 1000) are denied and pointed
+# 1. Whole-file reads over GRUNT_MIN_LINES (default 400) are denied and pointed
 #    at the bulk-reader skill. Same rule for the Read tool and a bare
-#    "cat/head/tail <file>" command.
+#    "cat/head/tail <file>" command. A line range over the limit is denied too:
+#    Read with offset/limit, and "sed -n A,Bp" (chains and pipes included).
 # 2. Generated or vendored files are denied with a "use rg" message.
 # 3. Output that would flood the context is capped at GRUNT_MAX_BYTES (default
 #    6000): the command runs once, only the first bytes reach the model, and the
 #    full output stays in a file the marker names.
+# 4. Range reads of one large file add up within a session. Splitting a blocked
+#    range into smaller reads still cannot pass GRUNT_MIN_LINES lines of that
+#    file. Editing the file resets its count. Without a session_id there is no
+#    budget.
 #
 # The cap covers read-shaped commands and commands that pour out text. A
 # read-shaped command is allowed without a permission prompt; any other capped
@@ -23,7 +28,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MIN_LINES="${GRUNT_MIN_LINES:-1000}"
+MIN_LINES="${GRUNT_MIN_LINES:-400}"
 MAX_BYTES="${GRUNT_MAX_BYTES:-6000}"
 LOG="${GRUNT_LOG:-$HOME/.claude/grunt.log}"
 
@@ -38,6 +43,18 @@ tool="$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" || exit 0
 OUT_DIR="$(jq -r '.scratchpad_dir // empty' <<<"$input" 2>/dev/null)"
 OUT_DIR="${OUT_DIR:-${TMPDIR:-/tmp}}"
 [[ -d "$OUT_DIR" ]] || OUT_DIR="${TMPDIR:-/tmp}"
+
+# Per-session state: one TSV file of "<path>\t<count>" for the range reads an
+# agent has been allowed. Empty without a session_id, and then the budget is off.
+# session_id is sanitized so it cannot escape the directory.
+SESSION_DIR="${TMPDIR:-/tmp}/grunt-reads"
+session_id="$(jq -r '.session_id // empty' <<<"$input" 2>/dev/null)"
+session_id="${session_id//[^A-Za-z0-9_-]/}"
+STATE=""
+if [[ -n "$session_id" ]]; then
+  mkdir -p "$SESSION_DIR" 2>/dev/null
+  STATE="$SESSION_DIR/$session_id"
+fi
 
 # Generated or vendored files: never worth a whole read.
 skip_reason() {
@@ -101,30 +118,219 @@ check_file() {
 
   bytes="$(file_size "$path")"
   log_decision "blocked-bulk" "$path" "$lines" "$bytes"
-  deny "BLOCKED: $path is $lines lines. Whole-file reads of this size are blocked.
+  deny "BLOCKED: $path is $lines lines, over the $MIN_LINES-line limit for one read.
 
-Use the bulk-reader skill for understanding:
+$(read_advice "$path")"
+}
+
+# What every size block tells the agent to do next. Splitting a blocked read into
+# smaller ones loads the same lines, so the only direct read it offers is the
+# few lines of an edit.
+read_advice() {
+  local path="$1"
+  printf '%s' "Next step: ask bulk-reader. A worker reads the file and answers with line-cited bullets, and the file stays out of your context:
   $ROOT/scripts/bulk-read --question \"<what you need to know>\" --paths $path
 
-Rules:
-- One specific question per call. The worker answers with bullets, not file contents.
-- A second question about the same files: run bulk-read again. Re-sending is cheap; the files stay out of your context.
-- For exact lines to edit, read the range with offset/limit (allowed).
-- Keep debugging, design decisions, and safety-critical code in the main model."
+- One specific question per call. A follow-up question is another call; re-sending is cheap.
+- Reading the same lines in several smaller reads costs the same context as this blocked read.
+- Read lines directly only for an edit you are about to make, and only the lines it touches. Debugging and design calls work the same way: ask where the code is, then read just those lines."
 }
+
+# The budget key for a path: absolute, symlinks resolved, so a relative sed path
+# and an absolute Read path share one count. On Windows Git Bash, cd also turns
+# "C:\x" into "/c/x". Relative paths resolve against the session's cwd.
+budget_key() {
+  local path="$1" dir cwd
+  cwd="$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null)"
+  [[ -n "$cwd" && "$path" != /* && "$path" != [A-Za-z]:* ]] && path="$cwd/$path"
+  dir="$(cd "$(dirname "$path")" 2>/dev/null && pwd -P)" || { printf '%s' "$path"; return; }
+  printf '%s/%s' "$dir" "$(basename "$path")"
+}
+
+# Lines this session was already allowed to read of a path, summed across the
+# state file. Zero when there is no state.
+budget_prior() {
+  local path="$1"
+  [[ -n "$STATE" && -f "$STATE" ]] || { printf '0'; return; }
+  awk -F'\t' -v p="$path" '$1 == p { s += $2 } END { print s + 0 }' "$STATE"
+}
+
+# Adds an allowed range's line count for a path to the session state.
+budget_add() {
+  local path="$1" count="$2"
+  [[ -n "$STATE" ]] || return 0
+  printf '%s\t%s\n' "$path" "$count" >> "$STATE"
+}
+
+# Counts a range read of a file over MIN_LINES against the session budget and
+# denies it when the prior counts plus this read pass MIN_LINES. The count is
+# added only after the read passes; a denied read is not counted. Small files are
+# never counted, and without a session_id the budget is off.
+budget_read() {
+  local path="$1" start="$2" end="$3" count="$4" lines="$5" prior
+  [[ -n "$STATE" ]] || return 0
+  [[ "$lines" -le "$MIN_LINES" ]] && return 0
+  path="$(budget_key "$path")"
+  prior="$(budget_prior "$path")"
+  if (( prior + count > MIN_LINES )); then
+    log_decision "blocked-budget" "$path:$start-$end" "" ""
+    deny "BLOCKED: this session already read $prior lines of $path; $count more would pass the $MIN_LINES-line budget per file.
+
+$(read_advice "$path")"
+  fi
+  budget_add "$path" "$count"
+}
+
+# Drops a path's counters so an edit starts its budget fresh. Silent: Edit, Write
+# and MultiEdit are never denied or printed.
+budget_reset() {
+  local path="$1" tmp
+  [[ -n "$STATE" && -f "$STATE" ]] || return 0
+  path="$(budget_key "$path")"
+  tmp="$(mktemp "$STATE.XXXXXX")" || return 0
+  awk -F'\t' -v p="$path" '$1 != p' "$STATE" > "$tmp"
+  mv "$tmp" "$STATE"
+}
+
+# Denies one line range and points at the bulk-reader, same as check_file.
+# Returns (does not exit) when the range fits.
+range_deny() {
+  local path="$1" start="$2" end="$3" count="$4"
+  log_decision "blocked-range" "$path:$start-$end" "" ""
+  deny "BLOCKED: $path lines $start-$end is $count lines, over the $MIN_LINES-line limit for one read.
+
+$(read_advice "$path")"
+}
+
+# Counts the lines a Read call would return. offset is 1-based; a missing limit
+# means Read's own cap of 2000. Generated and binary files are left to
+# check_file and the caller.
+check_read_range() {
+  local path="$1" offset="$2" limit="$3"
+  local lines avail count end
+
+  [[ -f "$path" ]] || return 0
+  is_binary "$path" && return 0
+  skip_reason "$path" && return 0
+
+  [[ "$offset" =~ ^[0-9]+$ ]] || offset=1
+  [[ "$offset" -lt 1 ]] && offset=1
+
+  lines="$(line_count "$path")"
+  [[ -z "$lines" ]] && return 0
+
+  avail=$(( lines - offset + 1 ))
+
+  if [[ "$limit" =~ ^[0-9]+$ ]]; then
+    count="$limit"
+  else
+    count=2000
+  fi
+  [[ "$avail" -lt "$count" ]] && count="$avail"
+  [[ "$count" -le 0 ]] && return 0
+
+  end=$(( offset + count - 1 ))
+  [[ "$count" -gt "$MIN_LINES" ]] && range_deny "$path" "$offset" "$end" "$count"
+
+  budget_read "$path" "$offset" "$end" "$count" "$lines"
+}
+
+# One sed print range: "A,Bp" (numeric end) or "A,$p" (end of file), clamped to
+# the file length. A range over a missing file is skipped: sed fails on it anyway.
+check_print_range() {
+  local file="$1" start=$((10#$2)) lines end count
+
+  [[ -f "$file" ]] || return 0
+  lines="$(line_count "$file")"
+  [[ -z "$lines" ]] && return 0
+  end="$lines"
+  [[ "$3" != '$' ]] && (( 10#$3 < lines )) && end=$((10#$3))
+
+  [[ "$end" -lt "$start" ]] && return 0
+  count=$(( end - start + 1 ))
+  [[ "$count" -gt "$MIN_LINES" ]] && range_deny "$file" "$start" "$end" "$count"
+
+  budget_read "$file" "$start" "$end" "$count" "$lines"
+}
+
+# Denies any "sed -n" print range over MIN_LINES, across every segment so
+# chains and pipes are covered. Several ranges per script (';') and several -e
+# scripts are all checked.
+check_sed_ranges() {
+  local cmd="$1" seg w script file i word
+  local words nonopt skip_next
+  while IFS= read -r seg; do
+    [[ "$seg" =~ ^sed[[:space:]] ]] || continue
+    [[ "$seg" =~ (^|[[:space:]])-n([[:space:]]|$) ]] || continue
+
+    read -r -a words <<< "$seg"
+    nonopt=()
+    skip_next=0
+    for w in "${words[@]:1}"; do
+      if [[ "$skip_next" -eq 1 ]]; then skip_next=0; continue; fi
+      # Redirects are not file operands: "2>/dev/null", or "> out" as two words.
+      if [[ "$w" =~ ^[0-9\&]*[\<\>]+(.*)$ ]]; then
+        [[ -z "${BASH_REMATCH[1]}" ]] && skip_next=1
+        continue
+      fi
+      [[ "$w" == -* ]] && continue
+      nonopt+=("${w//[\'\"]/}")
+    done
+    [[ "${#nonopt[@]}" -lt 2 ]] && continue
+
+    file="${nonopt[${#nonopt[@]}-1]}"
+
+    for ((i = 0; i < ${#nonopt[@]} - 1; i++)); do
+      script="${nonopt[$i]}"
+      for word in ${script//;/ }; do
+        if [[ "$word" =~ ^([0-9]+),([0-9]+)p$ ]]; then
+          check_print_range "$file" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+        elif [[ "$word" =~ ^([0-9]+),\$p$ ]]; then
+          check_print_range "$file" "${BASH_REMATCH[1]}" '$'
+        fi
+      done
+    done
+  done <<< "$(segments_of "$cmd" quoted)"
+}
+
+# awk program for segments_of's quoted mode: splits on && || ; | outside quotes.
+QUOTED_SPLIT='
+{
+  s = $0; out = ""; q = ""
+  sq = sprintf("%c", 39); dq = sprintf("%c", 34)
+  for (i = 1; i <= length(s); i++) {
+    c = substr(s, i, 1)
+    if (q != "") { out = out c; if (c == q) q = ""; continue }
+    if (c == sq || c == dq) { q = c; out = out c; continue }
+    if (c == "&" && substr(s, i + 1, 1) == "&") { out = out "\n"; i++; continue }
+    if (c == "|" && substr(s, i + 1, 1) == "|") { out = out "\n"; i++; continue }
+    if (c == ";" || c == "|") { out = out "\n"; continue }
+    out = out c
+  }
+  print out
+}'
 
 # The command's segments, one per line, trimmed and without leading NAME=value
 # assignments, so "FOO=1 git diff" is judged as git. A misread only changes
-# whether the cap applies, never the command itself.
+# whether the cap applies, never the command itself. Pass "quoted" as the second
+# argument to keep separators inside quotes, so a sed script such as
+# '1,100p;300,800p' stays one segment. Only the range check uses that mode: it can
+# only deny, while read_shaped decides what runs unprompted and must split on
+# every separator.
 segments_of() {
-  local seg
+  local seg split
+  if [[ "${2:-}" == quoted ]]; then
+    split="$(printf '%s' "$1" | awk "$QUOTED_SPLIT")"
+  else
+    split="$(printf '%s' "$1" | sed -E 's/(&&|\|\||;|\|)/\n/g')"
+  fi
   while IFS= read -r seg; do
     seg="${seg#"${seg%%[![:space:]]*}"}"
     while [[ "$seg" =~ ^[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+(.*)$ ]]; do
       seg="${BASH_REMATCH[1]}"
     done
     [[ -n "$seg" ]] && printf '%s\n' "$seg"
-  done <<< "$(printf '%s' "$1" | sed -E 's/(&&|\|\||;|\|)/\n/g')"
+  done <<< "$split"
 }
 
 # A command whose only output is file contents, so allowing it without a prompt
@@ -212,8 +418,17 @@ case "$tool" in
     offset="$(jq -r '.tool_input.offset // empty' <<<"$input")"
     limit="$(jq -r '.tool_input.limit // empty' <<<"$input")"
     [[ -z "$file" ]] && exit 0
-    [[ -n "$offset" || -n "$limit" ]] && exit 0
+    if [[ -n "$offset" || -n "$limit" ]]; then
+      check_read_range "$file" "$offset" "$limit"
+      exit 0
+    fi
     check_file "$file"
+    ;;
+  Edit|Write|MultiEdit)
+    file="$(jq -r '.tool_input.file_path // empty' <<<"$input")"
+    [[ -z "$file" ]] && exit 0
+    budget_reset "$file"
+    exit 0
     ;;
   Bash)
     cmd="$(jq -r '.tool_input.command // empty' <<<"$input")"
@@ -222,6 +437,10 @@ case "$tool" in
     # The opt-out the cap marker names. The hook's own env is not the command's,
     # so the prefix has to be read from the command text.
     [[ "$cmd" =~ (^|[;\&|[:space:]])GRUNT_OFF=1[[:space:]] ]] && exit 0
+
+    # A wide "sed -n A,Bp" is a range read, blocked like a wide Read call.
+    # Checked before the cap, since a deny must win over a rewrite.
+    check_sed_ranges "$cmd"
 
     # A bare whole-file read gets the Read-tool rule, so the file stays out of
     # context entirely instead of arriving cut in half. Leading assignments are

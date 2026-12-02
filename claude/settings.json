@@ -1,7 +1,4 @@
 {
-  "env": {
-    "GRUNT_MIN_LINES": "1000"
-  },
   "permissions": {
     "deny": [
       "SendFeedback"

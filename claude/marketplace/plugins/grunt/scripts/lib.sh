@@ -156,7 +156,12 @@ run_backend() {
     return 1
   fi
   if [[ "$backend" != codex ]] && ! jq -e . >/dev/null 2>&1 <"$raw"; then
-    RUN_ERROR="no JSON. $(tail -3 "$err" | tr '\n' ' ')"
+    # Intermittent on Windows with an unknown cause: keep stdout and stderr so
+    # the next failure shows what the worker printed.
+    local kept
+    kept="$(mktemp "${TMPDIR:-/tmp}/grunt-nojson.XXXXXX")"
+    { echo "== stdout"; cat "$raw"; echo "== stderr"; cat "$err"; } >"$kept"
+    RUN_ERROR="no JSON, output kept in $kept. $(tail -3 "$err" | tr '\n' ' ')"
     return 1
   fi
 

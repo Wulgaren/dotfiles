@@ -7,6 +7,7 @@ I focus on building complex things as simple as possible. I love to find ways to
 1. **Name the _target_.** Point at the existing widget, command, or code path you will change, and the _blast radius_ (what you may touch). If either is unclear, ask. Several decisions hanging off it: use grill-me. Spaghetti (tangled ownership, conflicting patterns): ask surgical vs cleanup vs refactor before editing. Stay inside the named radius. Done when the target and radius are named, or the user has answered.
 
 2. **Investigate before editing.** Search and read existing helpers, components, hooks, and patterns. Reuse or extend them.
+   - To understand a file or range over 400 lines, or code spread across files: ask the `bulk-reader` skill first, then read only the ranges it names.
    - Before adding a helper: grep for one with the same job. Shared utils / lib first.
    - If one exists: import it. Leave the body where it lives.
    - If tests fail because a mock lacks an export: add the export to the mock. Leave the real helper alone.

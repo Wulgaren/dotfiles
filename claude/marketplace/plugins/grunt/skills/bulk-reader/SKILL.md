@@ -1,31 +1,29 @@
 ---
 name: bulk-reader
-description: Read many large files and answer one question about them without loading the files into your context. Use when a read is blocked by the grunt guard, or when answering a question requires reading files over roughly 350 lines. Not for editing, debugging, or design decisions.
+description: Ask a cheap worker one question about large files and get line-cited bullets back, without loading the files. Use before reading a file or range over 400 lines, when a question spans several files, or when the grunt guard blocks a read.
 ---
 
 # bulk-reader
 
-Sends files to a cheap worker model and returns a short bullet answer. The files never enter your context.
+Sends files to a cheap worker model and returns a short bullet answer led by file and line. The files stay out of your context.
 
-## When to use it
+## Workflow
 
-- A read was blocked as too large.
-- A question spans several files and you need understanding, not exact lines.
-- You are about to read a file mostly to find one thing in it.
+1. **Ask.** One specific question per call, naming every file the answer may need:
 
-## When not to use it
+   ```
+   ~/.claude/local-marketplace/plugins/grunt/scripts/bulk-read --question "How does token refresh work?" --paths src/auth.ts src/client.ts
+   ```
 
-- You will edit the file. The worker's line numbers drift. Read the exact range with offset/limit.
-- You are debugging a specific failure or making a design, security, or correctness call. Those need the real code.
-- You need to grep. Use `rg` directly, it is cheaper than either option.
+2. **Narrow.** Treat the bullets as a map. When you will edit or cite code, read only the ranges the bullets name, 400 lines or fewer each.
 
-## Usage
+3. **Follow up.** A new question on the same files is another call. Re-sending is cheap.
 
-```
-~/.claude/local-marketplace/plugins/grunt/scripts/bulk-read --question "How does token refresh work?" --paths src/auth.ts src/client.ts
-```
+Done when you hold the answer and, for edits, the exact lines you will change.
 
-- One specific question per call. Vague questions produce vague bullets.
-- Follow-up question on the same files: run it again with the new question. Re-sending is cheap.
-- Works over any file type, up to about 400 KB total per call.
-- Answers come back as bullets led by file name and line number. Treat them as a map, not as truth.
+## Reach for the real code instead
+
+- Debugging a specific failure, or a design, security, or correctness call: read the code itself, in narrow ranges.
+- Finding a symbol or string: `rg`, which is cheaper than either.
+
+Up to about 400 KB per call, any file type.
