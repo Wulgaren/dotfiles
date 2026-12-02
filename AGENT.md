@@ -185,3 +185,11 @@ Workflow and tooling notes that transfer across projects. Project-specific bug f
 
 **Resolution:** Read the file at the path you are about to edit, immediately before the edit. After `code-write start`, treat the worktree path as the working copy and read and edit through it. Pass the absolute path in each command, so the command does not depend on a `cd` from a previous call.
 
+---
+
+## 9. Driving a remote Windows box through rex
+
+**Struggle:** `rex -S HOST run -- powershell -NoProfile -Command '...'` re-parses the inner command on the way out: backslashes vanish (`dir D:\source\repos\x` arrives as `dir D:source\reposx`, "Parameter format not correct"), and `$(...)`, `{...}` or `$_` inside double quotes get expanded or split before PowerShell ever sees them. Two more traps cost round trips: a `--keep-open` block is torn down when its command exits, so a later `rex capture -b` answers "block target not found"; and `MSBuild ... *> log` buffers the log until the process exits, so polling the file shows zero bytes for minutes and looks like a hang.
+
+**Resolution:** Put the script in a `.ps1`, `rex -S HOST cp` it once, and run the file — one call instead of fighting quoting per command. When a backslash path still dies, use forward slashes or `Get-ChildItem`/`Test-Path -LiteralPath` instead of `dir`. Capture only from a block that is still running; for a long build, wait inside the remote command (`while (Get-Process MSBuild) { Start-Sleep 3 }`) and print the summary at the end, rather than polling `capture`. Edit files by copying out, editing, copying back, and matching `shasum` against `Get-FileHash` on both sides so drift is visible. Check `git config core.autocrlf` before assuming a round trip preserved line endings.
+
