@@ -93,7 +93,7 @@ grunt_fail() {
 # GRUNT_EFFORT, when set, picks the commandcode reasoning effort.
 run_backend() {
   local backend="$1" model="$2" access="$3" session="$4" input="$5" status=0
-  local cmd=() prompt_arg="$input" binary="" profile=""
+  local cmd=() binary="" profile=""
   case "$backend" in
     commandcode)
       # -p makes one headless run and streams NDJSON; its final `result` line
@@ -135,7 +135,6 @@ run_backend() {
       cmd=(codex exec -m "$model" -s read-only -C "$PWD" --json
         -c model_reasoning_effort=medium
         --output-last-message "$raw.msg")
-      prompt_arg=""
       ;;
   esac
 
@@ -143,8 +142,6 @@ run_backend() {
     RUN_ERROR="$binary not on PATH"
     return 1
   fi
-
-  [[ -n "$prompt_arg" ]] && cmd+=("$prompt_arg")
 
   # The workers load the project's own instruction files, so the guard stays off
   # for them: GRUNT_OFF=1 lets a worker read whole files.
