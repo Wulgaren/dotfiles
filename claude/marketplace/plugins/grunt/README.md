@@ -15,6 +15,8 @@ Shell output is capped at `GRUNT_MAX_BYTES` (default 6000). The hook rewrites th
 
 Leading `NAME=value` assignments are stripped before a command is classified, so `FOO=1 git diff` is capped like `git diff`. Two forms still slip past: a quoted assignment with a space (`FOO='a b' git diff`) and an `env` prefix (`env FOO=1 git diff`).
 
+`scripts/guard-read.test.sh` checks the guard against fixture files: whole-file and range limits, the session budget, and the deny messages. Run it after changing `guard-read`.
+
 ## Install
 
 ```
