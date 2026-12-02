@@ -6,7 +6,7 @@ alt - return : open -a Rex
 # alt - return : osascript ~/.config/skhd/open-terminal.scpt
 # alt - 2 : osascript ~/.config/skhd/open-terminal.scpt
 
-alt - 3 : open -a "Discord"
+alt - 3 : ~/.config/skhd/open-discord.sh
 alt - 4 : open -a Music
 alt - 5 : open -a "OpenBot"
 alt - 6 : open -a Photos
