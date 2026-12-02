@@ -15,6 +15,11 @@
 # the model cannot resolve ends the turn instead of looping.
 set -eu
 
+# A grunt worker answers one question and reports back; it does not own the
+# planner's requirements. lib.sh sets GRUNT_WORKER=1 per invocation, so this
+# skip cannot leak into a planner session.
+[ "${GRUNT_WORKER:-}" = "1" ] && exit 0
+
 input=$(cat)
 
 # Hooks get COMMANDCODE_PROJECT_DIR; fall back to the payload's cwd.
