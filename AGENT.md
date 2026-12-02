@@ -26,9 +26,19 @@ I focus on building complex things as simple as possible. I love to find ways to
 
 ## Requirements ledger
 
-Before the first edit, open a numbered list of every requirement in the user's messages. Copy UI wording, ordering and "do X, not Y" details verbatim into it. Hold the list as todos when the todo tool is available, so it survives compaction.
+The ledger is the file printed by `~/.commandcode/hooks/ledger-path.sh` — one per project, outside the repo, so it outlives compaction, `/clear`, and a fresh session. At task start, merge into it rather than overwriting: keep every line that is still unresolved, drop the resolved ones, and add a numbered line per new requirement copied verbatim — UI wording, ordering, "do X, not Y". Each line reads `<n>. [open] <the requirement>`. Append after every later message that adds or changes a requirement.
 
-The ledger closes when every line reads met, not met, or changed. A line that needs a cheaper or different design says so, and you ask before building it.
+Resolve a line by replacing its `[open]` tag, leaving the verbatim text untouched. Every tag carries a value, because a bare tag is a free pass:
+
+- `[met: evidence]` — done, and how you checked it this session.
+- `[not met: why]` — you checked, and it cannot or should not be done.
+- `[ask: question]` — the user decides.
+
+`[ask]` is the answer to a line you cannot evaluate: a requirement carried over from an earlier session you have no context for, a change that alters what the user asked for, or a conflict you cannot settle. It ends your turn and shows the user the question. Closing such a line yourself is the one failure this ledger exists to prevent; the gate reads tags, not reasons, so an invented `[not met: why]` looks identical to an earned one.
+
+An `[ask]` line that arrives in a fresh session is a question for the user, not a stale line to clear.
+
+A record starts at column 0; indent any continuation line, so quoted numbered text does not read as a new requirement. Before the final reply, read the ledger back and reconcile every line; the Stop hook blocks the turn while any line is still unresolved.
 
 ## Preferences
 
