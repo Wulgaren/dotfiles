@@ -1,6 +1,6 @@
 ---
 name: code-writer
-description: Hand a planned implementation step to the grunt worker, which edits files in a git worktree while you write the specs and gate the review when the task is done. Use for every step that writes new code, including the fix that ends a debugging session. Keep diagnosis, probes, and security, money and migration code for yourself; the fix goes to the worker, even when it is a few lines. Skip the review for presentation/CSS/copy/config when checks passed and you already read the full task diff.
+description: Hand a planned implementation step to the grunt worker, which edits files in a git worktree while you write the specs and gate the review when the task is done. Use for every step that changes more than 20 lines of code, including the fix that ends a debugging session. Keep smaller edits, diagnosis, probes, and security, money and migration code for yourself. Skip the review for presentation/CSS/copy/config when checks passed and you already read the full task diff.
 ---
 
 # code-writer

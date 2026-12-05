@@ -3,7 +3,7 @@ name: tdd
 description: >
   Write tests before code for features, bug fixes, and refactors. Use when
   implementing or refactoring logic, APIs, validation, or data transforms;
-  when the user says test-first or TDD; or when AGENT.md says tests come first.
+  or when the user says test-first or TDD.
   Decide what to test yourself; one failing test, then just enough code to pass
   it, then the next behaviour. Skip config, wiring, and glue with nothing to
   check. Ask only when the repo has no tests at all.
@@ -13,7 +13,7 @@ description: >
 
 Write tests first, then code. One behaviour at a time: failing test, then the smallest code change that passes it. For refactors, lock current behaviour in tests before you move code around.
 
-Prove the change. Do not pad the suite. See AGENT.md **Focused tests**.
+Prove the change; keep the suite lean. See **Tests you should not add** below.
 
 ## When to use this
 

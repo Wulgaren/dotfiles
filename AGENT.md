@@ -13,7 +13,7 @@ I focus on building complex things as simple as possible. I love to find ways to
    - If tests fail because a mock lacks an export: add the export to the mock. Leave the real helper alone.
    Done when you have reused an existing piece or confirmed none exists.
 
-3. **Tests before code when behaviour changes.** Implementing or refactoring logic, APIs, validation, or transforms: follow the `tdd` skill. Decide what to test yourself; ask only when the repo has no tests at all. One failing test, minimal code to pass, repeat. Skip for config, wiring, glue, or changes with nothing meaningful to check. Change a passing test only with the user's confirmation. Done when focused tests pass and you did not add needless coverage, or when the repo has no tests and the user chose to ship without.
+3. **Tests first when behaviour changes.** Logic, APIs, validation, or transforms: load the `tdd` skill and follow it. Done when the skill's _Done when_ holds, or the change has nothing to test.
 
 4. **_One path_.** Change the existing path. Remove the old helper, backdrop, global, or branch in the same change. Done when there is a single way to do the thing.
 
@@ -25,20 +25,6 @@ I focus on building complex things as simple as possible. I love to find ways to
 
 8. **_Cleanup_ before handoff.** When step 7 is green, follow the `cleanup` skill before handing control back. Skip only when this turn had no code edits. Done when cleanup finished (or correctly skipped) and control is handed back for the user to test.
 
-## Requirements ledger
-
-The session-start hook names this chat's ledger in a `Requirements ledger: <path>` line; without that line, skip this section. At task start, add one numbered line per requirement from the user or a handoff note, copied verbatim (UI wording, ordering, "do X, not Y"): `<n>. [open] <the requirement>`. Append after every later message that adds or changes a requirement.
-
-Resolve a line by replacing its `[open]` tag, leaving the verbatim text untouched. Every tag carries a value, because a bare tag is a free pass:
-
-- `[met: evidence]` — done, and how you checked it this session.
-- `[not met: why]` — you checked, and it cannot or should not be done.
-- `[ask: question]` — the user decides.
-
-`[ask]` is the answer to a line the user must settle: a change that alters what they asked for, a conflict you cannot resolve, or any question your reply puts to them. It ends your turn and shows the user the question. Closing such a line yourself is the one failure this ledger exists to prevent; the gate reads tags, not reasons, so an invented `[not met: why]` looks identical to an earned one.
-
-A record starts at column 0; indent any continuation line, so quoted numbered text does not read as a new requirement. Before the final reply, read the ledger back and reconcile every line; the Stop hook blocks the turn while any line is still unresolved.
-
 ## Preferences
 
 - **Readable > clever.** Flat functions, explicit names, one obvious path.
@@ -48,13 +34,11 @@ A record starts at column 0; indent any continuation line, so quoted numbered te
 - **Fresh sessions.** Long sessions spend most of the user's limit, and only the user can run `/clear`. When a phase is done and work continues in a new window, call the `handoff` skill with what the next session will focus on, then end the reply with the one command to paste: `/clear` when the session also holds earlier work unrelated to this task. Continuity lives in the handoff note; a fresh session loads it.
 - **Close browser tabs.** Close every tab you open, and any other tab left playing media, once the task using it is done. Coming back to a topic after a gap, drop the tabs the next step no longer needs; keep one only if its state still matters. OpenBot's tabs survive restarts, and a forgotten video tab keeps decoding and drains the battery.
 - **Comments.** Describe how a function, class, or type is used, above its definition. Skip line-by-line narration. When behavior changes, update or remove the comment in the same edit.
-- **Focused tests.** Prefer tests that prove the change. Skip broad smoke suites and regression nets around unrelated features or deletions unless asked. The `tdd` skill lists needless tests (copies the implementation, tests internals, glue with no known right answer) and when to skip test-first entirely.
 - **YAGNI.** Prefer the smallest model that makes the correct behavior unsurprising. When tempted to add abstractions, layers, or speculative machinery, follow the laziness and subtract-before-you-add skills.
 - **Always-apply skills.** Load the skill with the `skill` tool, do not just recall the rule.
   - `unslop` on the final answer you hand the user: one checklist pass before your last message of the turn. Intermediate updates, progress notes and tool-adjacent prose skip it. Matching the surrounding style does not count, and a dense house style does not override it.
   - `cleanup` after code edits, before handoff.
-  - `tdd` before behaviour changes.
-  - `code-writer` for every step that writes new code, including the fix that ends a debugging session. Diagnosis, probe edits and throwaway repro scripts stay with you; the fix goes to the worker, even when it is a few lines. The Sol review is gated by that skill (skip for presentation/CSS/copy/config when checks passed and you already read the full task diff); `finish` does not require `review: clean`.
+  - `code-writer` for every step that changes more than 20 lines of code, including the fix that ends a debugging session. Smaller edits, diagnosis, probes and throwaway repro scripts stay with you.
   - The `principle-*` skills when debugging, under context pressure, refactoring, or sequencing an addition.
 
 ## Output
@@ -65,13 +49,6 @@ Output tokens cost more than input ones, and most of them go into tool arguments
 - Cite path:line. Keep file contents out of the reply.
 - Edit the smallest region; Write only for a new file or a full replacement.
 - Paste command output only for the lines that decide the next step.
-
-## TypeScript: no `any`
-
-- Prefer `unknown` + narrowing, proper types, or Zod-inferred types over new `any`.
-- When touching a line that already uses `any`, replace it if cheap. Leave unrelated legacy `any` alone.
-- Zero `any` in new React/frontend code.
-- Prefer a single boundary cast with a comment over `as any` escape hatches when a cast is unavoidable.
 
 ## Negative space programming
 
