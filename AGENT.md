@@ -29,7 +29,6 @@ I focus on building complex things as simple as possible. I love to find ways to
 
 - **Readable > clever.** Flat functions, explicit names, one obvious path.
 - **Questions are read-only.** When the user asks what, why, or how something works, investigate and answer. Edit only when they ask for a change.
-- **Dotfile links.** This repo is `~/dotfiles`; whatever belongs in the user's home is linked or copied by `link.sh` from `symlinks.txt`. Every file or directory added, renamed, or deleted here gets its `symlinks.txt` entry in the same change: `link` for files and dirs, `linkeach` for a directory whose children each need their own link, `copy` for templates, `note` for a manual step printed by sync. Extend `link.sh` only when a new entry kind is needed. Then run `./link.sh sync` and check the output, so the entry is proven before handoff.
 - **Round trips.** Every tool call that waits on the one before it re-sends the whole conversation, so a call in a 300k-token session costs 300k tokens. Put the reads and checks you would run back to back into one Bash call: several `sed -n` ranges and `rg` patterns together, or build and test together. Cut output where it starts with `rg -m`, `tail`, or `head -c`.
 - **Fresh sessions.** Long sessions spend most of the user's limit, and only the user can run `/clear`. When a phase is done and work continues in a new window, call the `handoff` skill with what the next session will focus on, then end the reply with the one command to paste: `/clear` when the session also holds earlier work unrelated to this task. Continuity lives in the handoff note; a fresh session loads it.
 - **Close browser tabs.** Close every tab you open, and any other tab left playing media, once the task using it is done. Coming back to a topic after a gap, drop the tabs the next step no longer needs; keep one only if its state still matters. OpenBot's tabs survive restarts, and a forgotten video tab keeps decoding and drains the battery.
@@ -38,6 +37,7 @@ I focus on building complex things as simple as possible. I love to find ways to
 - **Always-apply skills.** Load the skill with the `skill` tool, do not just recall the rule.
   - `unslop` on the final answer you hand the user: one checklist pass before your last message of the turn. Intermediate updates, progress notes and tool-adjacent prose skip it. Matching the surrounding style does not count, and a dense house style does not override it.
   - `cleanup` after code edits, before handoff.
+  - `negative-space` when writing code that handles required data, network calls, file I/O, or parsing.
   - `code-writer` for every step that changes more than 20 lines of code, including the fix that ends a debugging session. Smaller edits, diagnosis, probes and throwaway repro scripts stay with you.
   - The `principle-*` skills when debugging, under context pressure, refactoring, or sequencing an addition.
 
@@ -50,45 +50,9 @@ Output tokens cost more than input ones, and most of them go into tool arguments
 - Edit the smallest region; Write only for a new file or a full replacement.
 - Paste command output only for the lines that decide the next step.
 
-## Negative space programming
-
-Prefer explicit failure over silent absence. Make invalid or missing required data loud. Required paths throw, return a typed error, or surface an error state. Soft defaults and optional chaining stay on true domain optionals.
-
-### Strictness by area
-
-| Area | Mode | Rule |
-|------|------|------|
-| React / frontend components | **A (hard)** | Almost never use `?.` / soft defaults on data you own. Null/undefined on a required path → throw, typed error, or React Query / UI error state. `?.` only for true domain optionals (e.g. middle name, optional avatar). |
-| Backend / services / APIs | **A (hard)** | Same: required contracts fail explicitly. Missing values stay visible; null-forgiving and catch-and-ignore stay off those paths. |
-| Legacy scripts / glue | **B (prefer fail-loud)** | Default: check + throw/handle on required paths and network results. Allow `?.` when absence is normal for DOM/legacy glue (optional nodes, maybe-missing nested legacy fields). |
-
-### Fallible operations (fetch, I/O, parsing)
-
-When adding `fetch`, other network calls, file/I/O, or parsing that can fail, even if the user did not ask for error handling:
-
-- Handle failure in code: throw, return a Result-like failure, or let React Query own `isError` / `error`.
-- Every `await fetch(...)` (or equivalent) gets a failure path.
-- Add visible error UI (toast, inline message, error boundary content) only when the feature already has an error surface or the user asked for it. Leave full error UX for those cases.
-
-### Anti-patterns
-
-- Long optional chains on required data: `user?.profile?.name?.toUpperCase()`
-- Catch blocks that swallow errors (`catch { return null }` / empty `catch`) without a deliberate, documented recovery
-- Defaulting required IDs/config with `||` / `??` in a way that hides a missing value
-
-### Validation pattern
-
-- Parse external data before using it in components.
-- Prefer tolerant schemas for legacy endpoints when the UI can recover safely, for example coercing numeric strings and normalizing `null` strings to `""`.
-- Fail fast for programmer errors and security-sensitive shapes; fall back only for optional UI data. Aligns with mode **A** in React: optional UI fields may soft-fall back; required shapes must not.
-
----
-
 # Agent learnings: struggles and resolutions
 
-Workflow and tooling notes that transfer across projects. Project-specific bug fixes and API/UI quirks go in that project's `AGENT.md`, not here.
-
----
+Workflow and tooling notes that transfer across projects. Add an entry here only when the struggle and fix would help in an unrelated repo; project-specific fixes and quirks go in that project's `AGENTS.md`.
 
 ## 1. First-class tools vs MCP / dynamic tools
 
@@ -100,25 +64,7 @@ Workflow and tooling notes that transfer across projects. Project-specific bug f
 - The `cursor` dynamic namespace is extra tools (`CreateGoal`, `GenerateImage`, `UpdateGoal`), not the main tool list.
 - When writing a skill, say "call X the same way you call Read" rather than "harness built-in" or "MCP".
 
----
-
-## 2. `comm` needs the same collation as the sort
-
-**Struggle:** Lists sorted with Python (`list.sort` / `sorted`) then compared with `comm` report false misses. Paths that exist in both sets still show up in `comm -23`.
-
-**Resolution:** NFC-normalize if needed, then `LC_ALL=C sort -u` on both sides and `LC_ALL=C comm`. Never mix Python’s default sort with locale `comm`.
-
----
-
-## 3. MEGAcmd `mega-put` dest path can become a file
-
-**Struggle:** `mega-put -c localfile Music/Artist/Album` prints OK, but later diffs still miss the track. On MEGA, `Album` (or even `Artist`) is a single file blob, not a folder of tracks.
-
-**Resolution:** `mega-mkdir -p` the destination folder first (replace any file-node at that path / parents), then `mega-put localfile dest/`. Detect file-vs-dir with `mega-find path --type=f` / `--type=d` matching the path exactly, not by parsing `mega-ls -l` headers.
-
----
-
-## 4. The shell is zsh, so unquoted variables don't split
+## 2. The shell is zsh, so unquoted variables don't split
 
 **Struggle:** A bash-style loop like `for s in "a b" "c d"; do set -- $s; cmd "$1" "$2"; done` breaks. The shell tool runs zsh, which leaves `$s` whole, so `$1` gets `"a b"` and `$2` is empty. Subagents run in the same zsh and hit the same bug.
 
@@ -126,45 +72,8 @@ Workflow and tooling notes that transfer across projects. Project-specific bug f
 
 ---
 
-*Add an entry here only when the struggle and fix would help in an unrelated repo. Otherwise use the project's own AGENT.md, or skip.*
-
----
-
-## 5. Grunt worktree + npm workspaces resolve shared from main
-
-**Struggle:** A fix in `~/.cache/grunt/<repo>-<task>/packages/shared` looks green in worktree unit tests, but `vite build` still fails importing `node:crypto` (or other Node-only APIs) from the main tree’s `packages/shared`.
-
-**Resolution:** Root `node_modules` often symlinks workspace packages to the *main* checkout, not the grunt worktree. Patch the shared package on main (or break the hoist), then rebuild. Finishing a task that only fixed the worktree copy will conflict if main already has the same change.
-
----
-
-## 6. `nohup` + `exec` children survive Ctrl-C
-
-**Struggle:** A launcher starts a long-lived backend with `nohup … &` then `exec`s the foreground app. Ctrl-C stops the app; the backend keeps running. Putting the app in the background and `kill -INT`ing it from a trap also hangs: bash marks background jobs SIGINT-ignored.
-
-**Resolution:** Track the backend PID only when this run started it. Do not `exec`. `trap` EXIT to kill+wait that PID. Run the foreground app under `wait`, and on INT/TERM/HUP forward a real stop signal (map INT → TERM for background children), then exit so EXIT cleanup runs.
-
----
-
-## 7. Grunt review tax on small CSS/layout
-
-**Struggle:** A few dozen lines of CSS or layout through `code-write` still burns 10+ minutes because every finish path ran a frontier review on the full series, `changes-needed` said "review again", and abort left an in-flight review running against a deleted worktree.
-
-**Resolution:** Follow the code-writer review gate: skip the review for presentation/CSS/copy/config when checks passed and the planner already read the diff. Planner self-fixes go straight to `finish`. Re-run the review only after a worker `--continue`, at most once more per task. `code-write abort` kills the recorded review PID first.
-
----
-
-## 8. Edit's read check is per path, so a worktree switch needs a re-read
-
-**Struggle:** The main checkout and the grunt worktree hold the same repo at different absolute paths (`D:\source\repos\<repo>` vs `~/.cache/grunt/<repo>-<task>`). Claude Code's Edit requires a Read of the exact path, so a read in one copy followed by an edit in the other fails with "File has not been read yet". Bash cwd also resets to the project directory after every call, so a `cd` from an earlier command is gone by the next one.
-
-**Resolution:** Read the file at the path you are about to edit, immediately before the edit. After `code-write start`, treat the worktree path as the working copy and read and edit through it. Pass the absolute path in each command, so the command does not depend on a `cd` from a previous call.
-
----
-
-## 9. Driving a remote Windows box through rex
+# Driving a remote Windows box through rex
 
 **Struggle:** `rex -S HOST run -- powershell -NoProfile -Command '...'` re-parses the inner command on the way out: backslashes vanish (`dir D:\source\repos\x` arrives as `dir D:source\reposx`, "Parameter format not correct"), and `$(...)`, `{...}` or `$_` inside double quotes get expanded or split before PowerShell ever sees them. Two more traps cost round trips: a `--keep-open` block is torn down when its command exits, so a later `rex capture -b` answers "block target not found"; and `MSBuild ... *> log` buffers the log until the process exits, so polling the file shows zero bytes for minutes and looks like a hang.
 
 **Resolution:** Put the script in a `.ps1`, `rex -S HOST cp` it once, and run the file — one call instead of fighting quoting per command. When a backslash path still dies, use forward slashes or `Get-ChildItem`/`Test-Path -LiteralPath` instead of `dir`. Capture only from a block that is still running; for a long build, wait inside the remote command (`while (Get-Process MSBuild) { Start-Sleep 3 }`) and print the summary at the end, rather than polling `capture`. Edit files by copying out, editing, copying back, and matching `shasum` against `Get-FileHash` on both sides so drift is visible. Check `git config core.autocrlf` before assuming a round trip preserved line endings.
-
