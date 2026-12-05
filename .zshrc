@@ -144,6 +144,7 @@ alias mega-search='~/Coding/scripts/mega/mega-search.sh'
 alias insta-dl="node ~/Coding/insta-downloader/src/fastdl.ts"
 
 alias newrepo='bash ~/Coding/scripts/git/newrepo.sh'
+alias ai-usage="$HOME/Coding/ai-usage/ai-usage"
 
 alias grep='rg -i'
 
