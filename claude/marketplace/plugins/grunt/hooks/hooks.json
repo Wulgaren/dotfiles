@@ -1,9 +1,9 @@
 {
-  "description": "Block whole-file reads that a worker model should summarize instead",
+  "description": "Block whole-file reads that a worker model should summarize instead, and deny Explore subagents that would reread code on the main model",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Read|Bash|Edit|Write|MultiEdit",
+        "matcher": "Read|Bash|Edit|Write|MultiEdit|Agent|Task",
         "hooks": [
           {
             "type": "command",

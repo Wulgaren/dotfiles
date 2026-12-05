@@ -7,6 +7,7 @@ guard="${1:-$(dirname "$0")/guard-read}"; d="$(mktemp -d)"; fail=0
 seq 1 300  > "$d/small.txt"; seq 1 450 > "$d/mid.txt"; seq 1 1200 > "$d/big.txt"
 read_json() { local extra="${2:-}"; [[ -z "$extra" ]] && extra='{}'; jq -nc --arg f "$1" --argjson extra "$extra" '{tool_name:"Read",tool_input:({file_path:$f}+$extra)}'; }
 bash_json() { jq -nc --arg c "$1" '{tool_name:"Bash",tool_input:{command:$c}}'; }
+agent_json() { local s="${2:-}"; if [[ -z "$s" ]]; then jq -nc --arg t "$1" '{tool_name:$t,tool_input:{description:"find the auth flow",prompt:"..."}}'; else jq -nc --arg t "$1" --arg s "$s" '{tool_name:$t,tool_input:{subagent_type:$s,description:"find the auth flow",prompt:"..."}}'; fi; }
 expect() { # expect <deny|allow> <name> <json> [env...]
   local want="$1" name="$2" json="$3"; shift 3
   local err; err="$(env -u GRUNT_MIN_LINES -u GRUNT_OFF "$@" "$guard" <<<"$json" 2>&1 >/dev/null)"; local rc=$?
@@ -31,6 +32,10 @@ expect deny  "sed -n 500,\$p (701 lines)"          "$(bash_json "sed -n '500,\$p
 expect allow "sed -n 1,999p on 300-line file"      "$(bash_json "sed -n '1,999p' $d/small.txt")"
 expect deny  "chain with one big sed range"        "$(bash_json "sed -n '1,100p' $d/small.txt && sed -n '1,450p' $d/big.txt")"
 expect allow "GRUNT_OFF=1 prefix skips guard"      "$(bash_json "GRUNT_OFF=1 sed -n '1,500p' $d/big.txt")"
+expect deny  "Agent Explore"                       "$(agent_json Agent Explore)"
+expect deny  "Task Explore"                        "$(agent_json Task Explore)"
+expect allow "Agent general-purpose"               "$(agent_json Agent general-purpose)"
+expect allow "Agent without subagent_type"         "$(agent_json Agent '')"
 # Per-session budget: range reads of one file over MIN_LINES add up within a session.
 mkdir -p "$d/tmp"; S="TMPDIR=$d/tmp"
 sread() { jq -nc --arg s "$1" --arg f "$2" --argjson o "$3" --argjson l "$4" '{session_id:$s,tool_name:"Read",tool_input:{file_path:$f,offset:$o,limit:$l}}'; }

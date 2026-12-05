@@ -13,6 +13,8 @@
 #    range into smaller reads still cannot pass GRUNT_MIN_LINES lines of that
 #    file. Editing the file resets its count. Without a session_id there is no
 #    budget.
+# 5. Explore subagent spawns (Agent/Task) are denied with the same rg and
+#    bulk-read pointer.
 #
 # The cap covers read-shaped commands and commands that pour out text. A
 # read-shaped command is allowed without a permission prompt; any other capped
@@ -429,6 +431,13 @@ case "$tool" in
     [[ -z "$file" ]] && exit 0
     budget_reset "$file"
     exit 0
+    ;;
+  Agent|Task)
+    subagent="$(jq -r '.tool_input.subagent_type // empty' <<<"$input")"
+    [[ "$subagent" == "Explore" ]] || exit 0
+    detail="$(jq -r '.tool_input.description // empty' <<<"$input" | head -c 80)"
+    log_decision "deny-explore" "$detail" "" ""
+    deny "Explore subagents are blocked: they reread code on the main model. Find files with rg (rg -l / rg -n), then ask one question with ~/.claude/local-marketplace/plugins/grunt/scripts/bulk-read --question \"...\" --paths <files>, and read only the ranges it names."
     ;;
   Bash)
     cmd="$(jq -r '.tool_input.command // empty' <<<"$input")"
