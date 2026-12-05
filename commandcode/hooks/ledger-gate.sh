@@ -22,11 +22,10 @@ set -eu
 
 input=$(cat)
 
-# Hooks get COMMANDCODE_PROJECT_DIR; fall back to the payload's cwd.
-project="${COMMANDCODE_PROJECT_DIR:-$(printf '%s' "$input" | jq -r '.cwd // empty')}"
-ledger=$(bash "$(dirname "$0")/ledger-path.sh" "$project" 2>/dev/null) || ledger=""
+session=$(printf '%s' "$input" | jq -r '.session_id // empty')
+ledger=$(bash "$(dirname "$0")/ledger-path.sh" "$session" 2>/dev/null) || ledger=""
 if [ -z "$ledger" ]; then
-  echo "Could not resolve the requirements ledger path for $project." >&2
+  echo "Could not resolve the requirements ledger path for session '$session'." >&2
   exit 2
 fi
 # A dangling symlink or a directory at the ledger path is a broken setup, not an
@@ -75,9 +74,9 @@ if [ -n "$unresolved" ]; then
     echo "  [not met: why]   you checked, and it cannot or should not be done"
     echo "  [ask: question]  the user decides"
     echo
-    echo "Use [ask] for a line you cannot evaluate — no context from an earlier"
-    echo "session, a change that alters what the user asked for, or a conflict you"
-    echo "cannot settle. Never invent a reason to close a line you did not check."
+    echo "Use [ask] for a change that alters what the user asked for, a conflict you"
+    echo "cannot settle, or a question your reply asks the user."
+    echo "Never invent a reason to close a line you did not check."
   } >&2
   exit 2
 fi

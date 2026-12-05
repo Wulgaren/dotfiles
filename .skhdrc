@@ -8,11 +8,11 @@ alt - return : open -a Rex
 
 alt - 3 : ~/.config/skhd/open-discord.sh
 alt - 4 : open -a Music
-alt - 5 : open -a "OpenBot"
-alt - 6 : open -a Photos
+# alt - 5 : open -a "OpenBot"
+# alt - 6 : open -a Photos
 alt - 7 : open -a Reminders
 alt - 8 : open -a Notes
-alt - 9 : open -a Finder
+alt - 5 : open -a Finder
 alt - 0 : osascript ~/.config/skhd/quick-note.scpt
 
 # Eject is remapped to F18 at the HID level by skhd/eject-key-remap.sh.
