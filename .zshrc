@@ -1,9 +1,22 @@
 # Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
 # Initialization code that may require console input (password prompts, [y/n]
 # confirmations, etc.) must go above this block; everything else may go below.
-if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
-  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+# p10k instant prompt. The name is derived per shell: on Windows the user name
+# comes from `id -un`, which a GnuWin32 id on PATH reports with a trailing CR.
+# Strip CR so the file p10k writes is the file this looks for.
+if [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]]; then
+  _p10k_user=${${(%):-%n}%%$'\r'}
+else
+  _p10k_user=${(%):-%n}
 fi
+if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${_p10k_user}.zsh" ]]; then
+  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${_p10k_user}.zsh"
+fi
+unset _p10k_user
+
+# Private per-machine config, sourced here so it can switch off the theme and
+# plugins below. See .zshrc.local.example.
+[[ -r "${${(%):-%x}:A:h}/.zshrc.local" ]] && source "${${(%):-%x}:A:h}/.zshrc.local"
 
 # path (shared)
 export PATH="$HOME/.local/bin:$PATH"
@@ -21,9 +34,9 @@ elif [[ "$OSTYPE" == linux-gnu* ]]; then
   fi
 elif [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]]; then
     # Windows (MSYS2 / Git Bash / WSL-zsh)
-  source ~/powerlevel10k/powerlevel10k.zsh-theme
+  [[ -z $ZSH_SKIP_P10K ]] && source ~/powerlevel10k/powerlevel10k.zsh-theme
   source "$HOME/.zsh/zsh-autosuggestions/zsh-autosuggestions.zsh"
-  source <(fzf --zsh)
+  [[ -z $ZSH_SKIP_FZF ]] && source <(fzf --zsh)
 fi
 
 export EDITOR=nvim
@@ -49,14 +62,14 @@ zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=244'
 if [[ "$OSTYPE" == darwin* ]]; then
   source "$(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
-  source <(fzf --zsh)
+  [[ -z $ZSH_SKIP_FZF ]] && source <(fzf --zsh)
 elif [[ "$OSTYPE" == linux-gnu* ]]; then
   if [[ -r /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
     source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
   else
     source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
   fi
-  source <(fzf --zsh)
+  [[ -z $ZSH_SKIP_FZF ]] && source <(fzf --zsh)
 fi
 
 (( ${+ZSH_HIGHLIGHT_STYLES} )) || typeset -A ZSH_HIGHLIGHT_STYLES
@@ -87,7 +100,7 @@ setopt INC_APPEND_HISTORY
 setopt SHARE_HISTORY
 
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
-[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+[[ -z $ZSH_SKIP_P10K ]] && { [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh }
 
 # Private per-machine config (IPs, SSH hosts, work paths). See .zshrc.local.example.
 [[ -r "${${(%):-%x}:A:h}/.zshrc.local" ]] && source "${${(%):-%x}:A:h}/.zshrc.local"
@@ -123,6 +136,7 @@ bindkey '^F' edit-command-line
 
 alias dt='cd ~/Coding/.dotfiles'
 alias coding='cd ~/Coding'
+alias researcher='cd ~/Coding/researcher && cmdc'
 
 alias music-backup='~/Coding/scripts/mega/mega-sync-missing.sh'
 alias mega-search='~/Coding/scripts/mega/mega-search.sh'

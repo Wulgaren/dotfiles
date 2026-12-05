@@ -67,3 +67,6 @@ link skhd/com.natios.eject-key-remap.plist mac:~/Library/LaunchAgents/com.natios
 note qutebrowser git clone https://github.com/catppuccin/qutebrowser.git qutebrowser/catppuccin
 link skhd ~/.config/skhd
 link opencode ~/.config/opencode
+
+# powershell
+link powershell/profile.ps1 win:~/Documents/WindowsPowerShell/profile.ps1
