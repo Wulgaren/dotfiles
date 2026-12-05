@@ -74,6 +74,24 @@ Workflow and tooling notes that transfer across projects. Add an entry here only
 
 # Driving a remote Windows box through rex
 
-**Struggle:** `rex -S HOST run -- powershell -NoProfile -Command '...'` re-parses the inner command on the way out: backslashes vanish (`dir D:\source\repos\x` arrives as `dir D:source\reposx`, "Parameter format not correct"), and `$(...)`, `{...}` or `$_` inside double quotes get expanded or split before PowerShell ever sees them. Two more traps cost round trips: a `--keep-open` block is torn down when its command exits, so a later `rex capture -b` answers "block target not found"; and `MSBuild ... *> log` buffers the log until the process exits, so polling the file shows zero bytes for minutes and looks like a hang.
+When the user says _Windows_ (on Windows, the Windows machine, pull it on Windows), they mean the host reached through `rex -S Windows`.
 
-**Resolution:** Put the script in a `.ps1`, `rex -S HOST cp` it once, and run the file — one call instead of fighting quoting per command. When a backslash path still dies, use forward slashes or `Get-ChildItem`/`Test-Path -LiteralPath` instead of `dir`. Capture only from a block that is still running; for a long build, wait inside the remote command (`while (Get-Process MSBuild) { Start-Sleep 3 }`) and print the summary at the end, rather than polling `capture`. Edit files by copying out, editing, copying back, and matching `shasum` against `Get-FileHash` on both sides so drift is visible. Check `git config core.autocrlf` before assuming a round trip preserved line endings.
+Every `rex -S HOST` call, `rex cp` included, needs a live session: `sid=$(rex -S HOST new --json | jq -r .session_id)`. Kill the sessions you opened when done: `rex -S HOST session kill "$sid"`.
+
+One command: run it and read its block.
+
+```
+b=$(rex -S HOST run -s "$sid" --keep-open --wait --json -- powershell -NoProfile -Command '...' | jq -r '.block_ids[0]')
+rex -S HOST capture -b "$b"
+```
+
+Single-quote the PowerShell on the Mac side so local zsh leaves `$` alone; rex passes backslashes, `$`, braces and quoted spaces through intact.
+
+Several steps: write them into one `.ps1` that logs its results, `rex cp script.ps1 HOST:C:/Users/<user>/`, run it with `--wait -- powershell -NoProfile -ExecutionPolicy Bypass -File C:/Users/<user>/script.ps1`, then `rex cp` the log back. A PowerShell 5 log arrives as UTF-16: `iconv -f UTF-16 -t UTF-8`. Done when the log shows the result and the script, log and your sessions are gone from the host.
+
+Traps on the host:
+- Paths: absolute and forward-slashed (`C:/Users/<user>/...`). `~` stays literal in arguments such as `git -C ~/x`.
+- Long builds: `MSBuild ... *> log` buffers until exit. Wait in the script (`while (Get-Process MSBuild) { Start-Sleep 3 }`) and log a summary.
+- Git Bash: `bash -l` hands off to the user's zsh, and there is no `setsid`.
+- Interactive prompts (`[y/N]`, anything reading `/dev/tty`, such as `link.sh sync`) hang the run. Hand those commands to the user to run.
+- File edits: copy out, edit, copy back, and match `shasum` against `Get-FileHash`. Check `git config core.autocrlf` before trusting line endings or byte sizes.
