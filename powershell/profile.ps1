@@ -10,34 +10,51 @@
 
 $script:__profileT0 = [Environment]::TickCount
 
-# --- history: share-friendly, like the zsh config -------------------------
-try {
-    Set-PSReadLineOption -HistorySearchCursorMovesToEnd -ErrorAction Stop
-    Set-PSReadLineOption -MaximumHistoryCount 100000 -ErrorAction Stop
-} catch { }
+# --- line editing and history --------------------------------------------
+# PSReadLine costs about 120 ms: the module load plus the first option call.
+# Only a person at a keyboard can use it, so tools that spawn powershell.exe
+# without -NoProfile skip it. A real console reports a window size; anything
+# redirected does not.
+$__lineEditing = $false
+if (-not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) {
+    try {
+        $null = [Console]::WindowWidth
+        $__lineEditing = $true
+    } catch { }
+}
 
-# --- line editing: emacs, so M-f / M-b / C-w behave like zsh --------------
-try {
-    Set-PSReadLineOption -EditMode Emacs -ErrorAction Stop
+if ($__lineEditing) {
+    # history: share-friendly, like the zsh config
+    try {
+        Set-PSReadLineOption -HistorySearchCursorMovesToEnd -ErrorAction Stop
+        Set-PSReadLineOption -MaximumHistoryCount 100000 -ErrorAction Stop
+    } catch { }
 
-    $pairs = @(
-        @('Alt+b', 'BackwardWord'),
-        @('Alt+f', 'ForwardWord'),
-        @('Alt+Backspace', 'BackwardKillWord'),
-        @('Ctrl+w', 'ShellBackwardKillWord'),
-        @('Alt+d', 'KillWord'),
-        @('Ctrl+LeftArrow', 'BackwardWord'),
-        @('Ctrl+RightArrow', 'ForwardWord'),
-        @('Alt+LeftArrow', 'BackwardWord'),
-        @('Alt+RightArrow', 'ForwardWord'),
-        @('UpArrow', 'HistorySearchBackward'),
-        @('DownArrow', 'HistorySearchForward'),
-        @('Tab', 'MenuComplete')
-    )
-    foreach ($p in $pairs) {
-        try { Set-PSReadLineKeyHandler -Key $p[0] -Function $p[1] -ErrorAction Stop } catch { }
-    }
-} catch { }
+    # emacs mode, so M-f / M-b / C-w behave like zsh
+    try {
+        Set-PSReadLineOption -EditMode Emacs -ErrorAction Stop
+
+        $pairs = @(
+            @('Alt+b', 'BackwardWord'),
+            @('Alt+f', 'ForwardWord'),
+            @('Alt+Backspace', 'BackwardKillWord'),
+            @('Ctrl+w', 'ShellBackwardKillWord'),
+            @('Alt+d', 'KillWord'),
+            @('Ctrl+LeftArrow', 'BackwardWord'),
+            @('Ctrl+RightArrow', 'ForwardWord'),
+            @('Alt+LeftArrow', 'BackwardWord'),
+            @('Alt+RightArrow', 'ForwardWord'),
+            @('UpArrow', 'HistorySearchBackward'),
+            @('DownArrow', 'HistorySearchForward'),
+            @('Tab', 'MenuComplete')
+        )
+        foreach ($p in $pairs) {
+            try { Set-PSReadLineKeyHandler -Key $p[0] -Function $p[1] -ErrorAction Stop } catch { }
+        }
+    } catch { }
+}
+
+Remove-Variable __lineEditing -ErrorAction SilentlyContinue
 
 # --- paths ----------------------------------------------------------------
 $env:CODING = Join-Path $HOME 'Coding'
