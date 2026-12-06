@@ -384,13 +384,14 @@ streams_output() {
 
 # Wraps the command so stdout is capped at MAX_BYTES. The full output stays on
 # disk and the marker names it; stderr and the exit status pass through
-# untouched. The allow mode skips the permission prompt, so only read-shaped
-# commands use it.
+# untouched. Stdin is /dev/null so a pathless rg searches the directory instead
+# of waiting on the tool's open stdin. The allow mode skips the permission
+# prompt, so only read-shaped commands use it.
 cap_command() {
   local cmd="$1" mode="$2" wrapped reason
   wrapped="__grunt_out=\$(mktemp \"$OUT_DIR/grunt-out.XXXXXX\")
 { $cmd
-} >\"\$__grunt_out\"
+} </dev/null >\"\$__grunt_out\"
 __grunt_rc=\$?
 __grunt_size=\$(wc -c <\"\$__grunt_out\" | tr -d ' ')
 head -c $MAX_BYTES \"\$__grunt_out\"

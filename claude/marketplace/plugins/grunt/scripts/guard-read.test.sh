@@ -57,4 +57,12 @@ expect allow "small file re-read 3x stays allowed (2)" "$(sread D "$d/small.txt"
 expect allow "small file re-read 3x stays allowed (3)" "$(sread D "$d/small.txt" 1 300)" "$S"
 expect allow "no session_id: no budget"             "$(read_json "$d/big.txt" '{"offset":1,"limit":300}')" "$S"
 expect allow "no session_id: no budget (again)"     "$(read_json "$d/big.txt" '{"offset":301,"limit":300}')" "$S"
+# The capped command must not wait on stdin: a pathless rg searches stdin when
+# it is not a terminal, and the Bash tool's stdin is a pipe that never closes.
+wrapped="$(env -u GRUNT_OFF "$guard" <<<"$(bash_json "cd $d && rg -n zzz_absent")" | jq -r '.hookSpecificOutput.updatedInput.command // empty')"
+if [[ -z "$wrapped" ]]; then echo "FAIL pathless rg: guard did not cap it"; fail=1
+else
+  start=$SECONDS; bash -c "$wrapped" >/dev/null 2>&1 < <(sleep 5)
+  if (( SECONDS - start >= 4 )); then echo "FAIL pathless rg: capped command waited on stdin"; fail=1; else echo "ok   pathless rg: capped command ignores stdin"; fi
+fi
 rm -rf "$d"; exit $fail
