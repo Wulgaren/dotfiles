@@ -6,3 +6,4 @@ history.jsonl
 .codeium
 opencode/service.json
 .cursor/cli-config.json
+*.bak-before-win
