@@ -56,13 +56,13 @@
     },
     "claude-sonnet-5-5": {
       "effortLevel": "high",
-      "autoCompactWindow": 1000000
+      "autoCompactWindow": 220000
     },
     "claude-fable-5-2": {
       "autoCompactWindow": 1000000
     },
     "claude-haiku-5-5": {
-      "autoCompactWindow": 1000000
+      "autoCompactWindow": 220000
     },
     "claude-fable-5-1": {
       "autoCompactWindow": 1000000
