@@ -1,9 +1,12 @@
 {
   "permissions": {
     "deny": [
-      "SendFeedback"
+      "SendFeedback",
+      "Read(./.env)",
+      "Read(./.env.*)"
     ]
   },
+  "skipWebFetchPreflight": true,
   "model": "opus",
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
@@ -112,6 +115,7 @@
     ]
   },
   "env": {
-    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku"
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
   }
 }
