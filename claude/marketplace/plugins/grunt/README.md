@@ -5,7 +5,7 @@ Routes the expensive, low-thinking parts of Claude Code work to a cheap worker m
 Two paths:
 
 - **bulk-reader** sends files to the worker and returns a bullet answer. The files never enter the main model's context.
-- **code-writer** makes Claude the planner and reviewer. Claude writes a spec for each step. The worker runs as an agent in a git worktree, edits files, and loops on a check command. Each step is gated on its check. When the series is done, Claude reads the whole task diff. One review pass (GPT-6.2 Sol through `codex`) runs only when the skill says the task is review-worthy: behaviour/API/data risk, multi-file structure, weak checks, or a planner-requested second opinion. When Sol is missing, signed out, or out of credits, the same review runs on Command Code's `deepseek/deepseek-v4.1-flash` at high effort. Presentation/CSS/copy/config that already passed its check skips the review after the planner's own diff read. Planner self-fixes then finish without a second review; a worker continue gets at most one more. The script enforces that: a third `review` for a task is refused, and so is a repeat with no new commits since the last one. `abort` kills an in-flight review. `finish` applies the task to the working tree as uncommitted edits.
+- **code-writer** makes Claude the planner and reviewer. Claude writes a spec for each step. The worker runs as an agent in a git worktree, edits files, and loops on a check command. Each step is gated on its check. When the series is done, Claude reads the whole task diff. One review pass (GPT-6.1 Sol through `codex`) runs only when the skill says the task is review-worthy: behaviour/API/data risk, multi-file structure, weak checks, or a planner-requested second opinion. When Sol is missing, signed out, or out of credits, the same review runs on Command Code's `deepseek/deepseek-v4.1-flash` at high effort. Presentation/CSS/copy/config that already passed its check skips the review after the planner's own diff read. Planner self-fixes then finish without a second review; a worker continue gets at most one more. The script enforces that: a third `review` for a task is refused, and so is a repeat with no new commits since the last one. `abort` kills an in-flight review. `finish` applies the task to the working tree as uncommitted edits.
 
 The read guard runs in Claude Code. The plugin's `hooks/hooks.json` wires `guard-read` into `PreToolUse`, and its `skills/` carries bulk-reader and code-writer. `link.sh` fans those skills out to `~/.agents/skills`, so Command Code loads them too.
 
@@ -40,7 +40,7 @@ Set in `~/.claude/settings.json` under `env`:
 | `GRUNT_MAX_BYTES` | `6000` | Cap on capped command stdout; the full output stays on disk and the cut is marked |
 | `GRUNT_MODEL` | unset | bulk-read model; unset uses your configured `command-code` model |
 | `GRUNT_CODER_MODEL` | `deepseek/deepseek-v4.1-flash` | code-write model |
-| `GRUNT_REVIEW_MODEL` | `gpt-6.2-sol` | Sol's codex model |
+| `GRUNT_REVIEW_MODEL` | `gpt-6.1-sol` | Sol's codex model |
 | `GRUNT_FALLBACK_MODEL` | `deepseek/deepseek-v4.1-flash` | review model when Sol fails, run at high effort |
 | `GRUNT_SANDBOX` | `1` | macOS OS sandbox fencing worker writes to the worktree |
 | `GRUNT_OFF` | unset | `1` in the environment disables the read guard; prefixing a command with `GRUNT_OFF=1` skips the cap for that call |
