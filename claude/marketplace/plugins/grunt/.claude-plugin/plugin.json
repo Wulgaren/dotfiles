@@ -1,6 +1,6 @@
 {
   "name": "grunt",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Delegates bulk reads and planned coding steps to a cheap worker model while the main model plans and reviews",
   "author": {
     "name": "natios"

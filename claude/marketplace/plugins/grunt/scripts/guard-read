@@ -19,7 +19,9 @@
 # The cap covers read-shaped commands and commands that pour out text. A
 # read-shaped command is allowed without a permission prompt; any other capped
 # command keeps the normal permission flow, so a rewrite never widens what runs
-# unprompted. Commands that stream indefinitely are left alone.
+# unprompted. In auto mode only read-shaped commands are capped, because auto
+# mode rejects a rewrite without a decision and the agent has to resend it.
+# Commands that stream indefinitely are left alone.
 #
 # Exits 2 to deny the tool call; stderr becomes the reason the agent sees.
 # Prints updatedInput JSON to allow or rewrite the call.
@@ -481,7 +483,9 @@ case "$tool" in
     if read_shaped "$cmd"; then
       log_decision "capped-read" "$detail" "" ""
       cap_command "$cmd" allow
-    elif noisy "$cmd"; then
+    # Auto mode rejects a rewrite that carries no decision and makes the agent
+    # resend it, a full round trip per call, so noisy commands run uncapped there.
+    elif [[ "$(jq -r '.permission_mode // empty' <<<"$input")" != auto ]] && noisy "$cmd"; then
       log_decision "capped-output" "$detail" "" ""
       cap_command "$cmd" plain
     fi

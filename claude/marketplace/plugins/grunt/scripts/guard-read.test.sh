@@ -65,4 +65,15 @@ else
   start=$SECONDS; bash -c "$wrapped" >/dev/null 2>&1 < <(sleep 5)
   if (( SECONDS - start >= 4 )); then echo "FAIL pathless rg: capped command waited on stdin"; fail=1; else echo "ok   pathless rg: capped command ignores stdin"; fi
 fi
+# Auto mode rejects a hook rewrite that carries no decision and makes the agent
+# resend it, so noisy commands go uncapped there. Read-shaped caps send "allow"
+# and stay capped.
+capped() { # capped <yes|no> <name> <command> [permission_mode]
+  local out; out="$(env -u GRUNT_OFF "$guard" <<<"$(jq -nc --arg c "$3" --arg m "${4:-default}" '{tool_name:"Bash",permission_mode:$m,tool_input:{command:$c}}')" | jq -r '.hookSpecificOutput.updatedInput.command // empty')"
+  local got=no; [[ -n "$out" ]] && got=yes
+  if [[ "$got" != "$1" ]]; then echo "FAIL $2: want capped=$1, got $got"; fail=1; else echo "ok   $2"; fi
+}
+capped yes "noisy command capped in default mode" "cd $d && ls"
+capped no  "noisy command uncapped in auto mode"  "cd $d && ls" auto
+capped yes "read-shaped command capped in auto mode" "rg -n zzz $d" auto
 rm -rf "$d"; exit $fail
