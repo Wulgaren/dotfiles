@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Review the current branch before it becomes a pull request. Same reviewer
+# chain as `code-write review` (Sol via codex, falling back to Command Code at
+# high effort), but without a grunt task worktree and without the review limit.
+#
+#   review-branch [--base <branch>] [--intent "<what the change is for>"]
+
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+usage() {
+  cat >&2 <<EOF
+Usage:
+  review-branch [--base <branch>] [--intent "<what the change is for>"]
+EOF
+  exit 64
+}
+
+die() {
+  printf '%s\n' "$1" >&2
+  exit 1
+}
+
+base=master
+intent=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --base) [[ $# -ge 2 ]] || usage; base="$2"; shift 2 ;;
+    --intent) [[ $# -ge 2 ]] || usage; intent="$2"; shift 2 ;;
+    *) usage ;;
+  esac
+done
+
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repository"
+cd "$root"
+
+# Check the branch before spending a model call on it.
+git rev-parse --verify -q "$base^{commit}" >/dev/null || die "no such base: $base"
+[[ -z "$(git status --porcelain --untracked-files=no)" ]] \
+  || die "uncommitted changes: commit them so the review sees what the pull request will contain"
+log="$(git log --format='%h %s' "$base"..HEAD)"
+[[ -n "$log" ]] || die "no commits on HEAD since $base"
+
+diff="$(git diff "$base"...HEAD -- .)"
+prompt="You review one branch in this repository before it becomes a pull request. Judge the code, not the author's summary.
+
+Read as much surrounding code as you need. Report only actionable problems: correctness bugs, missed cases, security issues, broken repo conventions, dead code, tests that prove nothing. Skip style opinions and praise.
+
+Each finding needs the file and line, why it matters, and the smallest fix. Order the findings by severity. When the series is sound, say so in one sentence.
+
+The author's intent:
+${intent:-(not given)}
+
+<commits>
+$log
+</commits>
+
+<diff>
+$diff
+</diff>
+
+End with exactly one line, either VERDICT: clean or VERDICT: changes-needed."
+
+# Sol reviews the branch through the codex CLI. When codex is missing, not
+# signed in, or out of credits, the same prompt runs on the Command Code
+# fallback model at high effort.
+sol_status=0 sol_text="" sol_note="" reviewer_text="" reviewer_verdict=""
+reviewer_label="$GRUNT_REVIEW_MODEL (codex)"
+sol_tmp="$(mktemp -d)"
+trap 'rm -rf "$sol_tmp"' EXIT
+
+if GRUNT_WORKER_TMP="$sol_tmp" grunt_try codex "$GRUNT_REVIEW_MODEL" read "$prompt"; then
+  sol_text="$WORKER_TEXT"
+  reviewer_text="$sol_text"
+  reviewer_verdict="$(printf '%s\n' "$reviewer_text" | grep -o 'VERDICT: [a-z-]*' | tail -1 || true)"
+else
+  sol_status=1
+  sol_note="$WORKER_ERROR"
+fi
+rm -rf "$sol_tmp"
+
+if (( sol_status != 0 )) || [[ -z "$reviewer_verdict" ]]; then
+  printf '## review: %s (codex): unusable (%s)\n%s\n\n' \
+    "$GRUNT_REVIEW_MODEL" "${sol_note:-no verdict line}" "$sol_text"
+  printf 'review: falling back to %s (command-code, high effort).\n' "$GRUNT_FALLBACK_MODEL" >&2
+  GRUNT_EFFORT=high grunt_worker commandcode "$GRUNT_FALLBACK_MODEL" read "$prompt"
+  reviewer_text="$WORKER_TEXT"
+  reviewer_verdict="$(printf '%s\n' "$reviewer_text" | grep -o 'VERDICT: [a-z-]*' | tail -1 || true)"
+  reviewer_label="$GRUNT_FALLBACK_MODEL (command-code, high)"
+fi
+trap - EXIT
+
+printf '## review: %s\n%s\n\n' "$reviewer_label" "$reviewer_text"
+
+grunt_log "review-branch" "$base" "$(printf '%s' "$diff" | wc -l | tr -d ' ')" "${#diff}"
+
+case "$reviewer_verdict" in
+  "VERDICT: clean")
+    printf 'review: clean\n'
+    ;;
+  "VERDICT: changes-needed")
+    printf '\nreview: changes needed. Verify each finding against the code, fix the real ones, then rerun review-branch.\n' >&2
+    exit 1
+    ;;
+  *)
+    printf '\nreview: %s gave no verdict line. Treat the branch as unreviewed and rerun.\n' "$reviewer_label" >&2
+    exit 1
+    ;;
+esac
