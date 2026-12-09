@@ -6,7 +6,6 @@
 # Endpoint reference: https://commandcode.ai/docs/provider
 #
 #   deepseek                             DeepSeek V4.1 Flash
-#   /model Opus                          Muse Ember 1.1 (free)
 #   deepseek --model claude-sonnet-4-6   any Command Code model served on /messages
 #
 # The key is the Command Code API key from Studio > API keys, the same one the
@@ -31,10 +30,6 @@ fi
 
 MODEL="${DEEPSEEK_MODEL:-deepseek/deepseek-v4.1-flash}"
 
-# The Opus alias is the second model in Claude Code's /model list, so it is the
-# free Muse Ember: switch to Opus to change model without a new session.
-OPUS_MODEL="${DEEPSEEK_OPUS_MODEL:-meta/muse-ember-1.1:free}"
-
 # Claude Code normally puts environment and hook context in system-role messages,
 # which the Provider API rejects. Gateway mode keeps that context out of the
 # messages array, so the request passes validation.
@@ -44,7 +39,7 @@ export ANTHROPIC_BASE_URL="https://api.commandcode.ai/provider"
 export ANTHROPIC_AUTH_TOKEN="$KEY"
 unset ANTHROPIC_API_KEY
 export ANTHROPIC_MODEL="$MODEL"
-export ANTHROPIC_DEFAULT_OPUS_MODEL="$OPUS_MODEL"
+export ANTHROPIC_DEFAULT_OPUS_MODEL="$MODEL"
 export ANTHROPIC_DEFAULT_SONNET_MODEL="$MODEL"
 export ANTHROPIC_DEFAULT_HAIKU_MODEL="$MODEL"
 export ANTHROPIC_SMALL_FAST_MODEL="$MODEL"
