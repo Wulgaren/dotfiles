@@ -34,7 +34,8 @@
               "__internal",
               "session-start",
               "--agent",
-              "claude"
+              "claude",
+              "--feature-session-naming=false"
             ],
             "timeout": 5
           }
