@@ -1,12 +1,11 @@
 ---
 name: code-review
 description: Perform a language-agnostic first-pass code review covering
-  logic errors, bad practices, operation ordering, magic strings, pattern
-  improvements, strict type checking, and SQL injection. Use when asked to
-  review code, audit a file, or check a diff. Accepts a single file, a diff
-  with multiple hunks, or can explore the repo when needed to resolve
-  external references. If no input is provided, ask the user to share a
-  file or diff before proceeding.
+  logic errors, operation ordering, security, magic values, patterns,
+  readability, redundancy, and type safety. Use when asked to review code,
+  audit a file, or check a diff. Accepts a single file or diff, exploring the
+  repo only to resolve external references. If no input is given, ask for a
+  file or diff.
 ---
 
 # Code review
@@ -26,18 +25,22 @@ across all languages before any in-depth language-specific analysis.
 |------------|---------------|
 | Single file | Review the full file |
 | Git diff (one or more hunks) | Review changed lines and their surrounding context |
-| Ambiguous reference (e.g. call to external method) | Explore the repo only as needed to verify whether the reference exists and what it does; do not read files unrelated to the finding |
+| Ambiguous reference (e.g. call to external method) | Explore the repo only as far as needed to verify the reference exists and what it does |
 
 ## Review passes
 
-Run all six passes on every review. Report findings grouped by severity.
+Run all eight passes on every review. Report findings grouped by severity.
+
+Scope findings to what a user can hit: real bugs, real crashes, real
+maintenance costs. Suggest the smallest fix that removes the problem.
 
 ### 1. Logic errors
 - Infinite or unreachable loops (missing exit condition, invariant that
   never changes)
 - Off-by-one errors in indices, ranges, or pagination
 - Null / undefined dereferences that can crash at runtime
-- Dead code that can never be reached
+- Unreachable branches (condition that can never be true, code after a
+  return or throw)
 - Incorrect boolean logic (de Morgan violations, short-circuit mistakes)
 - Race conditions or incorrect execution-order assumptions
 
@@ -75,8 +78,8 @@ Flag sequences where order creates correctness or reliability risk:
 
 ### 6. Pattern improvements
 Flag cases where a well-known pattern would meaningfully reduce coupling,
-improve testability, or clarify intent. Suggest only when the improvement
-is concrete and actionable — do not suggest patterns for their own sake:
+improve testability, or clarify intent. Suggest only improvements that are
+concrete and actionable, and only where a caller reaches them:
 - Hard-coded dependencies that could use dependency injection (class
   instantiates its own collaborators, making unit testing difficult)
 - Repeated conditional chains that could be replaced with a strategy or
@@ -86,13 +89,35 @@ is concrete and actionable — do not suggest patterns for their own sake:
 - When exploring the repo reveals that a dependency is always used in the
   same way, note if a factory or builder would remove duplication
 
+### 7. Readable code
+- Names that don't describe intent (`data`, `x`, `temp`, `handle2`) or that
+  mislead about what the value holds or the function does
+- Deep nesting, long functions, or chained ternaries that could be flattened
+  with early returns, guard clauses, or extracted helpers
+- Clever or compressed expressions that trade clarity for brevity
+  (dense one-liners, nested comprehensions, bit-twiddling without a comment)
+- Boolean parameters or flag arguments that make call sites unreadable
+  without checking the signature
+- Misleading or stale comments that no longer match the code
+- Mixed levels of abstraction in one function
+
+### 8. Redundancy
+Flag code that repeats work or carries weight nothing needs:
+- Duplicated logic that should be a shared helper (same block in two or
+  more places, or reimplementing an existing utility in the repo)
+- Unused imports, variables, parameters, functions, or fields
+- Redundant conditions, checks, or branches (always-true/always-false
+  guards, duplicated validation, repeated lookups of the same value)
+- Speculative abstractions or options with no callers
+- Comments that restate the code instead of explaining why
+
 ## Output format
 
 For each finding:
 - **Location** — file name and line number, or function / block if
   unavailable
 - **Severity** — critical / high / medium / low
-- **Pass** — which of the six passes caught it
+- **Pass** — which of the eight passes caught it
 - **Description** — what the problem is and why it matters
 - **Fix** — a corrected snippet or concrete actionable suggestion
 
