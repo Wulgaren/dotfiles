@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Search and fetch the web through a headless Command Code worker, for
+# sessions started with the `deepseek` launcher only.
+#
+# In those sessions Claude Code runs on Command Code's Provider API, so its
+# built-in web tools do not reach Command Code's own web_search/web_fetch
+# server routes the way a native CommandCode session does. This script is
+# the bridge: a read-only worker searches (and, by default, fetches the top
+# hits and digests them) and returns cited findings.
+#
+# DeepSeek only. The launcher sets GRUNT_DEEPSEEK=1; without it this refuses
+# loudly instead of spending a worker run. Native Claude keeps its built-in
+# WebSearch/WebFetch tools.
+#
+#   web-search --query "<query 2026>" [--search-only]
+#   web-search --url <url> --question "<question>"
+#
+# --search-only returns search hits without fetching pages. The default
+# digests the relevant pages. --url fetches one page and answers the question
+# from it.
+
+set -euo pipefail
+
+if [[ "${GRUNT_DEEPSEEK:-}" != "1" ]]; then
+  printf 'web-search: refused in native Claude sessions. This bridge is for deepseek launcher sessions only (GRUNT_DEEPSEEK=1); in native Claude use the built-in WebSearch/WebFetch tools instead.\n' >&2
+  exit 1
+fi
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+usage() {
+  cat >&2 <<EOF
+Usage: web-search --query "<query>" [--search-only]
+       web-search --url <url> --question "<question>"
+EOF
+  exit 64
+}
+
+query=""
+url=""
+question=""
+search_only=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --query|-q) [[ $# -ge 2 ]] || usage; query="$2"; shift 2 ;;
+    --url) [[ $# -ge 2 ]] || usage; url="$2"; shift 2 ;;
+    --question) [[ $# -ge 2 ]] || usage; question="$2"; shift 2 ;;
+    --search-only) search_only=1; shift ;;
+    *) echo "unknown argument: $1" >&2; usage ;;
+  esac
+done
+
+[[ -z "$query" || -z "$url" ]] || usage
+[[ -n "$query" || -n "$url" ]] || usage
+if [[ -n "$url" && -z "$question" ]]; then usage; fi
+
+model="${GRUNT_SEARCH_MODEL:-}"
+detail="$query"
+[[ -n "$url" ]] && detail="$url"
+
+footer='Return cited findings only, as short bullets. Lead every bullet with the source title and its exact URL. Include a date when the source gives one. Do not invent a URL, title, quote, or snippet. If nothing relevant is found, say so in one bullet. Cover the question and nothing else.'
+
+if [[ -n "$url" ]]; then
+  prompt="You are a web researcher. Use web_fetch to fetch this URL, then answer the question from that page alone. Use no other tools.
+
+URL: $url
+Question: $question
+
+$footer"
+elif (( search_only )); then
+  prompt="You are a web researcher. Use web_search to search for the query below. Do not fetch any pages. Use no other tools.
+
+Query: $query
+
+$footer"
+else
+  prompt="You are a web researcher. Use web_search to search for the query below, then use web_fetch to fetch the most relevant results and digest them against the query. Use no other tools.
+
+Query: $query
+
+$footer"
+fi
+
+# The worker must not recurse into this bridge: it runs with --no-skills, and
+# the launcher marker does not cross into the worker either.
+saved_marker="${GRUNT_DEEPSEEK:-}"
+unset GRUNT_DEEPSEEK
+GRUNT_EFFORT=high grunt_worker commandcode "$model" read "$prompt"
+GRUNT_DEEPSEEK="$saved_marker"
+
+printf '%s\n' "$WORKER_TEXT"
+grunt_log "web-search" "$detail" - - >/dev/null

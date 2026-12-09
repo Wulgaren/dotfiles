@@ -35,6 +35,11 @@ MODEL="${DEEPSEEK_MODEL:-deepseek/deepseek-v4.1-flash}"
 # messages array, so the request passes validation.
 export CLAUDE_CODE_USE_GATEWAY=1
 
+# Marks this as a deepseek launcher session, so grunt's web-search bridge
+# (which reaches CommandCode web_search/web_fetch, unavailable on this path)
+# runs here and refuses in native Claude, which uses its built-in web tools.
+export GRUNT_DEEPSEEK=1
+
 export ANTHROPIC_BASE_URL="https://api.commandcode.ai/provider"
 export ANTHROPIC_AUTH_TOKEN="$KEY"
 unset ANTHROPIC_API_KEY

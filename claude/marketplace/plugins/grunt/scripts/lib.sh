@@ -16,6 +16,7 @@ GRUNT_CODER_MODEL="${GRUNT_CODER_MODEL:-deepseek/deepseek-v4.1-flash}"
 GRUNT_REVIEW_MODEL="${GRUNT_REVIEW_MODEL:-gpt-6.1-sol}"
 GRUNT_UI_MODEL="${GRUNT_UI_MODEL:-gpt-6.2-sol}"
 GRUNT_FALLBACK_MODEL="${GRUNT_FALLBACK_MODEL:-deepseek/deepseek-v4.1-flash}"
+GRUNT_SEARCH_MODEL="${GRUNT_SEARCH_MODEL:-}"
 GRUNT_LOG="${GRUNT_LOG:-$HOME/.claude/grunt.log}"
 
 # The editing worker's OS sandbox. On macOS, sandbox-exec fences every write to
