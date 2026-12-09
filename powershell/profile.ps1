@@ -69,6 +69,16 @@ function global:coding { Set-Location -LiteralPath $env:CODING }
 function global:repo   { Set-Location -LiteralPath $env:REPOS }
 function global:researcher { Set-Location -LiteralPath (Join-Path $env:CODING 'researcher'); cmdc @args }
 
+# Same as music-catchifier.sh: the launcher with no arguments, the CLI with them.
+# Runs from the project folder and returns you to where you were.
+function global:music-catchifier {
+    Push-Location -LiteralPath (Join-Path $env:CODING 'music-catchifier')
+    try {
+        if ($args.Count) { node --import tsx src/cli.ts @args }
+        else { node --import tsx src/launcher.tsx }
+    } finally { Pop-Location }
+}
+
 # .dotfiles is ~/Coding/.dotfiles on the Mac and ~/dotfiles on this PC.
 $global:DtTarget = @(
     (Join-Path $HOME 'Coding\.dotfiles'),
@@ -93,6 +103,31 @@ if (Get-Command nvim -ErrorAction SilentlyContinue) {
 if (Get-Command rg -ErrorAction SilentlyContinue) {
     function global:grep { rg -i @args }
 }
+
+# --- deepseek (Claude Code on Command Code's Provider API) -------------------
+# The same `cmd` / `cmdc` aliases as .zshrc, so both shells launch deepseek the
+# same way. The script is bash, so it runs through Git Bash. Its bin dir has to
+# be on PATH or the scoop `claude` shim loses sed; prepend it per call and put
+# it back. A function, not an alias: PowerShell cannot alias to a bash script.
+$__gitUsrBin = 'C:\Program Files\Git\usr\bin'
+$__deepseek  = Join-Path $HOME '.local\bin\deepseek'
+if ((Test-Path -LiteralPath (Join-Path $__gitUsrBin 'bash.exe')) -and
+    (Test-Path -LiteralPath $__deepseek)) {
+
+    function global:__deepseek {
+        $gitUsrBin = 'C:\Program Files\Git\usr\bin'
+        $oldPath = $env:PATH
+        $env:PATH = "$gitUsrBin;$oldPath"
+        try {
+            & "$gitUsrBin\bash.exe" (Join-Path $HOME '.local\bin\deepseek') @args
+        } finally {
+            $env:PATH = $oldPath
+        }
+    }
+    Set-Alias cmd  __deepseek
+    Set-Alias cmdc __deepseek
+}
+Remove-Variable __gitUsrBin, __deepseek -ErrorAction SilentlyContinue
 
 # --- private per-machine config ---------------------------------------------
 # Work repos and paths. profile.local.ps1 sits next to the profile link in
