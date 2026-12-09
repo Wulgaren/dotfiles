@@ -90,6 +90,7 @@
   "awaySummaryEnabled": false,
   "autoMemoryEnabled": true,
   "theme": "auto",
+  "verbose": false,
   "autoMode": {
     "environment": [
       "### Org-wide",

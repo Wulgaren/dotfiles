@@ -56,6 +56,9 @@ linkeach commandcode/hooks ~/.commandcode/hooks
 link claude/settings.json ~/.claude/settings.json
 link claude/statusline.sh ~/.claude/statusline.sh
 
+# scripts -> PATH
+linkeach scripts ~/.local/bin
+
 # mac app support
 link discordo mac:~/Library/Application Support/discordo
 link concord mac:~/Library/Application Support/concord
