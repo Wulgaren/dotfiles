@@ -4,6 +4,19 @@ vim.o.relativenumber = true
 vim.o.cursorline = true
 vim.o.mouse = "a"
 vim.o.clipboard = "unnamedplus"
+-- Inside Rex, yanks go to the clipboard of the machine showing the terminal (OSC 52).
+-- Rex doesn't answer OSC 52 reads, so paste comes from nvim's last yank instead.
+if vim.env.REX_BLOCK then
+	local osc52 = require("vim.ui.clipboard.osc52")
+	local function last_yank()
+		return { vim.fn.split(vim.fn.getreg('"'), "\n"), vim.fn.getregtype('"') }
+	end
+	vim.g.clipboard = {
+		name = "rex-osc52",
+		copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
+		paste = { ["+"] = last_yank, ["*"] = last_yank },
+	}
+end
 vim.o.ignorecase = true
 vim.o.smartcase = true
 vim.o.splitright = true
