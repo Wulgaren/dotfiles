@@ -129,6 +129,11 @@ if ((Test-Path -LiteralPath (Join-Path $__gitUsrBin 'bash.exe')) -and
 }
 Remove-Variable __gitUsrBin, __deepseek -ErrorAction SilentlyContinue
 
+# --- bash means Git Bash ----------------------------------------------------
+# C:\Windows\System32\bash.exe launches WSL, which this PC does not use. The
+# user PATH cannot win over the machine PATH, so shadow the command instead.
+function global:bash { & 'C:\Program Files\Git\bin\bash.exe' @args }
+
 # --- private per-machine config ---------------------------------------------
 # Work repos and paths. profile.local.ps1 sits next to the profile link in
 # Documents\WindowsPowerShell, outside the dotfiles repo.
