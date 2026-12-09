@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Exercise one flow in a running web app with Playwright, in a scratch directory,
+# without touching the repository's code. Sol runs it through codex; when codex
+# is missing, signed out, or fails, the same prompt runs on the Command Code
+# fallback model at high effort.
+#
+#   playwright --url <url> --flow "<what to exercise>" [--repo <dir>] [--steps "<steps>"] [--playwright <dir>]
+
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+usage() {
+  cat >&2 <<EOF
+Usage:
+  playwright --url <url> --flow "<what to exercise>" [--repo <dir>] [--steps "<steps>"] [--playwright <dir>]
+EOF
+  exit 64
+}
+
+die() {
+  printf '%s\n' "$1" >&2
+  exit 1
+}
+
+url=""
+flow=""
+repo="$PWD"
+steps=""
+playwright=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --url) [[ $# -ge 2 ]] || usage; url="$2"; shift 2 ;;
+    --flow) [[ $# -ge 2 ]] || usage; flow="$2"; shift 2 ;;
+    --repo) [[ $# -ge 2 ]] || usage; repo="$2"; shift 2 ;;
+    --steps) [[ $# -ge 2 ]] || usage; steps="$2"; shift 2 ;;
+    --playwright) [[ $# -ge 2 ]] || usage; playwright="$2"; shift 2 ;;
+    *) usage ;;
+  esac
+done
+
+[[ -n "$url" && -n "$flow" ]] || usage
+[[ -d "$repo" ]] || die "not a directory: $repo"
+repo="$(cd "$repo" && pwd -P)"
+
+tmp="${TMPDIR:-/tmp}"
+scratch="$(mktemp -d "${tmp%/}/grunt-ui.XXXXXX")"
+
+prompt="You exercise one flow in a running web app with Playwright, then report what you saw. You must not change the repository's code.
+
+URL: $url
+Repo: $repo
+Flow: $flow"
+[[ -n "$steps" ]] && prompt+=$'\n'"Steps: $steps"
+[[ -n "$playwright" ]] && prompt+=$'\n'"Playwright install: $playwright"
+prompt+=$'\n\n'"Every file you create goes in your current directory, never inside the repo. Use the Playwright already installed on this machine: the repo's node_modules/playwright or node_modules/@playwright/test, the install path above when given, or the global browser cache at ~/Library/Caches/ms-playwright. Do not run npm install, npx playwright install, or download browsers. Headless is fine.
+
+Screenshot after each interesting step as shot-01.png, shot-02.png, and so on. Look at every screenshot with your image tool before reporting; if you have no image tool, report the DOM and console evidence and the screenshot file paths.
+
+Report the steps you took and what looked right or wrong: layout, overflow, stacking, missing content, console errors, and visible regressions. End with the screenshot file names."
+
+cd "$scratch"
+
+if grunt_try codex "$GRUNT_UI_MODEL" edit "$prompt"; then
+  label="$GRUNT_UI_MODEL (codex)"
+else
+  printf '## exercise: %s (codex): unusable (%s)\n' \
+    "$GRUNT_UI_MODEL" "${WORKER_ERROR:-no reply}" >&2
+  printf 'exercise: falling back to %s (command-code, high effort).\n' \
+    "$GRUNT_FALLBACK_MODEL" >&2
+  GRUNT_EFFORT=high grunt_worker commandcode "$GRUNT_FALLBACK_MODEL" edit "$prompt"
+  label="$GRUNT_FALLBACK_MODEL (command-code, high)"
+fi
+
+printf '## exercise: %s\n%s\n\n' "$label" "$WORKER_TEXT"
+
+images="$(find "$scratch" -maxdepth 2 -type f \
+  \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.webp' \) | sort)"
+if [[ -n "$images" ]]; then
+  printf 'screenshots:\n%s\n' "$images"
+else
+  printf 'screenshots: none\n'
+fi
+printf 'scratch: %s\n' "$scratch"
+
+grunt_log "playwright" "$url" - -

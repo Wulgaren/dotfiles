@@ -8,12 +8,13 @@
 # resumes that worker instead of starting one.
 #
 # Backends: commandcode (workers, through the command-code CLI) and codex (the
-# whole-task review). Config vars and defaults are documented in the plugin
-# README.
+# whole-task review and the Playwright UI exerciser). Config vars and defaults
+# are documented in the plugin README.
 
 GRUNT_MODEL="${GRUNT_MODEL:-}"
 GRUNT_CODER_MODEL="${GRUNT_CODER_MODEL:-deepseek/deepseek-v4.1-flash}"
 GRUNT_REVIEW_MODEL="${GRUNT_REVIEW_MODEL:-gpt-6.1-sol}"
+GRUNT_UI_MODEL="${GRUNT_UI_MODEL:-gpt-6.2-sol}"
 GRUNT_FALLBACK_MODEL="${GRUNT_FALLBACK_MODEL:-deepseek/deepseek-v4.1-flash}"
 GRUNT_LOG="${GRUNT_LOG:-$HOME/.claude/grunt.log}"
 
@@ -129,12 +130,22 @@ run_backend() {
     codex)
       # codex exec reads the prompt from stdin, and -o keeps the final message
       # alone instead of mixing it with progress lines. --json carries the
-      # per-turn token counts that -o drops, so the review is priced like a
+      # per-turn token counts that -o drops, so the run is priced like a
       # worker instead of logging zero.
+      #
+      # A read run stays read-only. An edit run is the Playwright exerciser:
+      # it writes screenshots into its scratch cwd, which is outside any git
+      # repo, so it needs workspace-write and the repo check skipped.
       binary=codex
-      cmd=(codex exec -m "$model" -s read-only -C "$PWD" --json
-        -c model_reasoning_effort=medium
+      cmd=(codex exec -m "$model" -C "$PWD" --json
+        -c "model_reasoning_effort=${GRUNT_EFFORT:-medium}"
         --output-last-message "$raw.msg")
+      if [[ "$access" == edit ]]; then
+        cmd+=(-s workspace-write --skip-git-repo-check
+          -c sandbox_workspace_write.network_access=true)
+      else
+        cmd+=(-s read-only)
+      fi
       ;;
   esac
 

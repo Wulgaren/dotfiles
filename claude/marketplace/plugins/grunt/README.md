@@ -2,13 +2,14 @@
 
 Routes the expensive, low-thinking parts of Claude Code work to a cheap worker model through the `command-code` CLI. The worker is a separate headless Command Code agent, so it does not depend on whichever provider the main session runs on. It reads the project's `CLAUDE.md` and `AGENTS.md`, and picks up the project's `.commandcode` settings when the working directory has one.
 
-Two paths:
+Three paths:
 
 - **bulk-reader** sends files to the worker and returns a bullet answer. The files never enter the main model's context.
 - **code-writer** makes Claude the planner and reviewer. Claude writes a spec for each step. The worker runs as an agent in a git worktree, edits files, and loops on a check command. Each step is gated on its check. When the series is done, Claude reads the whole task diff. One review pass (GPT-6.1 Sol through `codex`) runs only when the skill says the task is review-worthy: behaviour/API/data risk, multi-file structure, weak checks, or a planner-requested second opinion. When Sol is missing, signed out, or out of credits, the same review runs on Command Code's `deepseek/deepseek-v4.1-flash` at high effort. Presentation/CSS/copy/config that already passed its check skips the review after the planner's own diff read. Planner self-fixes then finish without a second review; a worker continue gets at most one more. The script enforces that: a third `review` for a task is refused, and so is a repeat with no new commits since the last one. `abort` kills an in-flight review. `finish` applies the task to the working tree as uncommitted edits.
 - **review-branch** (script only, no skill) runs that same Sol review, with the same fallback, on the current branch's commits since `--base` (default `master`), for a branch about to become a pull request. It needs a clean tracked tree and has no review limit. `scripts/review-branch.test.sh` covers it with stubbed `codex` and `command-code`.
+- **playwright** exercises one flow in a running web app: Sol (`gpt-6.2-sol`) drives Playwright through `codex`, falling back to the Command Code model at high effort. The worker runs in a temp scratch directory, so it cannot edit the repo, and returns findings plus screenshot paths.
 
-The read guard runs in Claude Code. The plugin's `hooks/hooks.json` wires `guard-read` into `PreToolUse`, and its `skills/` carries bulk-reader and code-writer. `link.sh` fans those skills out to `~/.agents/skills`, so Command Code loads them too.
+The read guard runs in Claude Code. The plugin's `hooks/hooks.json` wires `guard-read` into `PreToolUse`, and its `skills/` carries bulk-reader, code-writer and playwright. `link.sh` fans those skills out to `~/.agents/skills`, so Command Code loads them too.
 
 A `PreToolUse` hook routes reads two ways. Whole-file reads over `GRUNT_MIN_LINES` (default 400) are blocked with a pointer to the skill, and generated files (lockfiles, minified assets, `node_modules`, `dist`) are blocked with a "use rg" message. Ranges wider than the limit are blocked with the same pointer: `Read` with `offset`/`limit`, and `sed -n A,Bp` (chains and pipes included). Narrower ranges pass through. A per-session budget stops an agent from dodging a blocked range by splitting it: the allowed range reads of one large file add up, and once they pass `GRUNT_MIN_LINES` lines of that file the session is blocked. Editing the file (`Edit`, `Write`, `MultiEdit`) resets its count; without a `session_id` the budget is off. Explore subagent spawns (the `Agent`/`Task` tool) are denied with the same rg/bulk-read pointer.
 
@@ -29,7 +30,7 @@ The marketplace lives in this dotfiles repo under `claude/marketplace` and is li
 
 The worker needs the `command-code` CLI on `PATH`, signed in with `command-code login`. The Sol review needs the `codex` CLI on `PATH`, signed in to an account that can reach `GRUNT_REVIEW_MODEL`.
 
-The plugin skills are symlinked into `.agents/skills` and fanned out to `~/.agents/skills` by `link.sh sync`, so Command Code reads the same two skills.
+The plugin skills are symlinked into `.agents/skills` and fanned out to `~/.agents/skills` by `link.sh sync`, so Command Code reads the same three skills.
 
 ## Config
 
@@ -42,6 +43,7 @@ Set in `~/.claude/settings.json` under `env`:
 | `GRUNT_MODEL` | unset | bulk-read model; unset uses your configured `command-code` model |
 | `GRUNT_CODER_MODEL` | `deepseek/deepseek-v4.1-flash` | code-write model |
 | `GRUNT_REVIEW_MODEL` | `gpt-6.1-sol` | Sol's codex model |
+| `GRUNT_UI_MODEL` | `gpt-6.2-sol` | Playwright exerciser model (codex) |
 | `GRUNT_FALLBACK_MODEL` | `deepseek/deepseek-v4.1-flash` | review model when Sol fails, run at high effort |
 | `GRUNT_SANDBOX` | `1` | macOS OS sandbox fencing worker writes to the worktree |
 | `GRUNT_OFF` | unset | `1` in the environment disables the read guard; prefixing a command with `GRUNT_OFF=1` skips the cap for that call |
