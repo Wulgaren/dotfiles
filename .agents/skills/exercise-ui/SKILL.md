@@ -27,6 +27,14 @@ Write a Playwright test into the repo only when the user asks for one.
 
 3. **See the page.** Run the chosen command. Confirm the page loaded (screenshot, test output, or script log). Done when you have looked at the running page, not the source.
 
-4. **Drive the flow.** Click, fill, and navigate the path you changed, the way a user would. Capture after the interesting step. Visual-only changes (spacing, color, type): looking at the page is the flow. Responsive layout: resize and look again. Done when every step of that flow has been performed in the browser.
+4. **Drive the flow at the _three viewports_.** Click, fill, and navigate the path you changed, the way a user would, and capture after the interesting step at each viewport:
+
+   | Viewport | Size |
+   |---|---|
+   | Desktop | 1440×900 |
+   | iPad | 768×1024 |
+   | iPhone | 320×528 |
+
+   Set the size per run (`page.setViewportSize`, or a project per size in the spec config). Visual-only changes (spacing, color, type): looking at the page at each viewport is the flow. Done when every step of that flow has been performed and captured at all three viewports.
 
 5. **Fix what you see.** If the screenshot or run output is wrong, change the code, then _exercise_ from the URL again. Done when the last capture matches the intended UI, or you have named a blocker (auth you cannot pass, missing URL, Playwright missing on the machine).

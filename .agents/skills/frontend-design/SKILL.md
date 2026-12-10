@@ -65,7 +65,7 @@ When writing the code, be careful with CSS selector specificity. It is easy to g
 
 Spend your boldness in one place. Let one element be the memorable thing, keep everything around it quiet and disciplined, and cut any decoration that does not serve the brief. Build to a quality floor without announcing it: responsive down to mobile, visible keyboard focus, reduced motion respected, visually accessible, harmonious color palettes.
 
-Critique your own work as you build, taking screenshots to review if your environment supports it, because a picture is worth 1000 tokens. Chanel's advice applies: before leaving the house, take a look in the mirror and remove one accessory. If you have a place to jot down notes about what you have tried, use it, so later passes do not repeat the same direction.
+Critique your own work as you build by running the `exercise-ui` skill at its _three viewports_ (desktop, iPad, iPhone 320×528), because a picture is worth 1000 tokens. Done when each capture shows the layout intact, with no overflow or clipped text. Chanel's advice applies: before leaving the house, take a look in the mirror and remove one accessory. If you have a place to jot down notes about what you have tried, use it, so later passes do not repeat the same direction.
 
 ## Interface copy
 
