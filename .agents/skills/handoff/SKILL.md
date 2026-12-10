@@ -26,7 +26,7 @@ metadata:
 
 Then add one line to `MEMORY.md` in the same directory: `- [<title>](<slug>.md) — <what it holds>`.
 
-Cover what a fresh session cannot recover from the repo: the decision and why, the current state (branch, worktree, uncommitted files, what passes and what does not), and the open questions with the options for each. Carry over every unresolved ledger line verbatim, and repeat any `[ask: …]` line as a question the user still has to answer. Include a "suggested skills" section naming which skills the next agent should call.
+Cover what a fresh session cannot recover from the repo: the decision and why, the current state (branch, worktree, uncommitted files, what passes and what does not), and the open questions with the options for each. Include a "suggested skills" section naming which skills the next agent should call.
 
 Update the note that already covers the subject. Every note is loaded at the start of every session, so keep the set small and each note current.
 

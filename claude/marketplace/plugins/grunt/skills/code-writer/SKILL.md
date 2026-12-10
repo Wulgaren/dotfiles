@@ -1,6 +1,6 @@
 ---
 name: code-writer
-description: Hand a planned implementation step to the grunt worker, which edits files in a git worktree while you write the specs and gate the review when the task is done. Use for every step that changes more than 20 lines of code, including the fix that ends a debugging session. Keep smaller edits, diagnosis, probes, and security, money and migration code for yourself. Skip the review for presentation/CSS/copy/config when checks passed and you already read the full task diff.
+description: Hand a planned implementation step to the grunt worker, which edits files in a git worktree while you write the specs and gate the review when the task is done. Use for every step that adds more than 20 code lines, including the fix that ends a debugging session; guard-write blocks longer direct edits, with no mechanical-edit exemption. Keep smaller edits, diagnosis, probes, and security, money and migration code for yourself. Skip the review for presentation/CSS/copy/config when checks passed and you already read the full task diff.
 ---
 
 # code-writer
@@ -52,6 +52,7 @@ Script: `~/.claude/local-marketplace/plugins/grunt/scripts/code-write`. Run it f
 
 ## Limits
 
+- The 20-line limit is enforced, not advised: `guard-write` denies a direct `Write`, `Edit` or `MultiEdit` that adds more than `GRUNT_WRITE_LINES` (default 20) code lines, counted as new non-blank lines. A routine or repetitive edit gets no exemption. Split the work into steps instead of raising the limit.
 - Worktrees live under `~/.cache/grunt/<repo>-<task>` (`$XDG_CACHE_HOME` is honored), inside the home directory rather than the system temp dir, so container builds that mount `$HOME` can see them.
 - The worktree holds tracked files, any carried edits, and links to a root-level `node_modules`, `.venv` or `venv` (symlinks, or directory junctions on Windows). Other ignored files such as `.env` stay behind. When a check needs them, put the setup in the spec.
 - The worker is a headless Command Code agent launched by `command-code` on `GRUNT_CODER_MODEL`, so it reads the project's CLAUDE.md and AGENTS.md but not your Claude Code hooks or plugins. `rm`, `del`, `git push`, `sudo` and the other commands in `GRUNT_DENY` come back to it as a refusal; it works around them and says so in its bullets. On macOS an OS sandbox fences its writes to the worktree, so a worker that ignores the spec cannot reach the user's files; `GRUNT_SANDBOX=0` turns that off. Windows has no OS fence, so the deny rules and your diff read are the boundary.

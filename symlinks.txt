@@ -50,7 +50,6 @@ link claude/marketplace ~/.claude/local-marketplace
 
 # command code
 link commandcode/settings.json ~/.commandcode/settings.json
-linkeach commandcode/hooks ~/.commandcode/hooks
 
 # claude code
 link claude/settings.json ~/.claude/settings.json

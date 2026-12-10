@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# PreToolUse guard for writes. Denies a Write, Edit or MultiEdit that adds more
+# than GRUNT_WRITE_LINES (default 20) code lines, and points at the code-writer
+# skill: the worker writes the step in a worktree and returns a committed diff
+# the planner reviews.
+#
+# The count is the lines the call adds, not the size of its payload. An Edit is
+# measured by the new lines in new_string, so changing one line inside a
+# 200-line block adds one. A Write is measured against the file on disk, so a
+# small change to a large file stays allowed; a new file is counted as its own
+# content. Blank lines never count.
+#
+# Mechanical edits get no exemption. The rule sits in the hook because a
+# self-assessed rule is skipped exactly when the work looks routine.
+#
+# Exits 2 to deny the tool call; stderr becomes the reason the agent sees. Any
+# internal failure exits 0 (allow). A broken guard must not stop all work.
+#
+# Speaks Claude Code's hook protocol.
+
+set -uo pipefail
+
+LIMIT="${GRUNT_WRITE_LINES:-20}"
+LOG="${GRUNT_LOG:-$HOME/.claude/grunt.log}"
+
+[[ "${GRUNT_OFF:-}" == "1" ]] && exit 0
+
+input="$(cat)"
+tool="$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" || exit 0
+
+log_decision() {
+  printf '%s\t%s\t%s\t%s\t%s\n' \
+    "$(date '+%Y-%m-%dT%H:%M:%S')" "$1" "$2" "$3" "${4:-}" >> "$LOG" 2>/dev/null
+}
+
+deny() {
+  printf '%s\n' "$1" >&2
+  exit 2
+}
+
+# count_added_lines <old-patterns-file> <new-text>
+# Prints how many non-blank lines of new-text are absent from the old file.
+count_added_lines() {
+  local old="$1" new="$2" patterns n
+  patterns="$(mktemp)"
+  grep '[^[:space:]]' "$old" > "$patterns" 2>/dev/null
+  n="$(printf '%s\n' "$new" | grep -Fxv -f "$patterns" 2>/dev/null | grep -c '[^[:space:]]')"
+  rm -f "$patterns"
+  printf '%s' "${n:-0}"
+}
+
+added=0
+path="$(jq -r '.tool_input.file_path // empty' <<<"$input")"
+case "$tool" in
+  Edit)
+    old="$(mktemp)"
+    printf '%s\n' "$(jq -r '.tool_input.old_string // empty' <<<"$input")" > "$old"
+    added="$(count_added_lines "$old" "$(jq -r '.tool_input.new_string // empty' <<<"$input")")"
+    rm -f "$old"
+    ;;
+  MultiEdit)
+    while IFS= read -r edit; do
+      old="$(mktemp)"
+      printf '%s\n' "$(jq -r '.old_string // empty' <<<"$edit")" > "$old"
+      n="$(count_added_lines "$old" "$(jq -r '.new_string // empty' <<<"$edit")")"
+      rm -f "$old"
+      added=$((added + n))
+    done < <(jq -c '.tool_input.edits[]?' <<<"$input" 2>/dev/null)
+    ;;
+  Write)
+    content="$(jq -r '.tool_input.content // empty' <<<"$input")"
+    if [[ -n "$path" && -f "$path" ]]; then
+      added="$(count_added_lines "$path" "$content")"
+    else
+      added="$(printf '%s\n' "$content" | grep -c '[^[:space:]]')"
+    fi
+    ;;
+  *) exit 0 ;;
+esac
+
+added="${added:-0}"
+(( added > LIMIT )) || exit 0
+
+log_decision blocked-write "$path" "$added" ""
+deny "$(cat <<EOF
+BLOCKED: this $tool adds $added lines, over the $LIMIT-line limit for direct edits.
+
+Next step: hand the step to the code-writer skill. The worker writes it in a worktree and returns a committed diff for you to review:
+  ~/.claude/local-marketplace/plugins/grunt/scripts/code-write start <task>
+  ~/.claude/local-marketplace/plugins/grunt/scripts/code-write step <task> --spec "<spec>" --check "<cmd>"
+
+Mechanical or repetitive edits are not exempt: the count is lines added, not lines reasoned about. If the user says this edit should bypass the worker, have them set GRUNT_OFF=1 in the environment.
+EOF
+)"

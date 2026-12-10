@@ -157,8 +157,7 @@ run_backend() {
 
   # The workers load the project's own instruction files, so the guard stays off
   # for them: GRUNT_OFF=1 lets a worker read whole files. GRUNT_WORKER=1 marks
-  # the run as a worker, so hooks that belong to the planner stand down: a
-  # worker gets no requirements ledger and is never blocked by one.
+  # the run as a worker, so hooks that belong to the planner stand down.
   GRUNT_OFF=1 GRUNT_WORKER=1 "${cmd[@]}" <<<"$input" >"$raw" 2>"$err" || status=$?
   [[ -n "$profile" ]] && rm -f "$profile"
 
