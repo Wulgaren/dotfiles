@@ -1,5 +1,5 @@
 {
-  "description": "Block whole-file reads that a worker model should summarize instead, deny Explore subagents that would reread code on the main model, and send edits over 20 lines to the code-write worker",
+  "description": "Block whole-file reads that a worker model should summarize instead, and deny Explore subagents that would reread code on the main model",
   "hooks": {
     "PreToolUse": [
       {
@@ -8,15 +8,6 @@
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/scripts/guard-read"
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/guard-write"
           }
         ]
       }
