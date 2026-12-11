@@ -7,7 +7,7 @@ alt - return : open -a Rex
 # alt - 2 : osascript ~/.config/skhd/open-terminal.scpt
 
 alt - 3 : ~/.config/skhd/open-discord.sh
-alt - 4 : open -a Music
+alt - 4 : open -a AMuseic
 # alt - 5 : open -a "OpenBot"
 # alt - 6 : open -a Photos
 alt - 7 : open -a Reminders

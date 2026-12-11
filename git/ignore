@@ -57,3 +57,5 @@ __pycache__/
 
 # agent CLI state
 .commandcode/
+
+**/.claude/settings.local.json

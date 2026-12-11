@@ -3,6 +3,18 @@ vim.keymap.set('n', '<leader>p', '"+p', { silent = true })
 -- Insert only: Opt/Alt + Backspace — delete word before cursor (same as i_CTRL-W).
 vim.keymap.set('i', '<M-BS>', '<C-W>', { silent = true })
 
+-- Insert only: Tab accepts the highlighted completion item, or the first one
+-- when none is highlighted (completeopt has noselect); otherwise inserts a tab.
+vim.keymap.set('i', '<Tab>', function()
+  if vim.fn.pumvisible() == 0 then
+    return '<Tab>'
+  end
+  if vim.fn.complete_info({ 'selected' }).selected == -1 then
+    return '<C-n><C-y>'
+  end
+  return '<C-y>'
+end, { expr = true, replace_keycodes = true, desc = 'Accept completion' })
+
 vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<CR><Esc>', { silent = true })
 vim.keymap.set('n', 'Q', '<Nop>', { desc = 'Disable Ex mode (Q)' })
 
