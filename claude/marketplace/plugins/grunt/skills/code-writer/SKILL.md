@@ -1,17 +1,21 @@
 ---
 name: code-writer
-description: Hand a planned implementation step to the grunt worker, which edits files in a git worktree while you write the specs and gate the review when the task is done. Use for every step that changes more than 20 lines of code, including the fix that ends a debugging session. Keep smaller edits, diagnosis, probes, and security, money and migration code for yourself. Skip the review for presentation/CSS/copy/config when checks passed and you already read the full task diff.
+description: Hand an implementation step to the grunt worker, which edits a git worktree while you write the spec and review the diff. Load before any step that changes more than 20 lines of code, including the fix that ends a debugging session.
 ---
 
 # code-writer
 
 You are the planner and reviewer. The worker writes the code. Each _step_ is a written _spec_ in, a committed diff out. Gate each step on its check. The review is gated (below), not automatic. The task lands in the user's working tree as uncommitted edits.
 
-Script: `~/.claude/local-marketplace/plugins/grunt/scripts/code-write`. Run it from the main repository, as a standalone command. In Codex, set `sandbox_permissions: "require_escalated"` on each call; `~/.codex/rules/grunt.rules` approves it.
+Script: `~/.claude/local-marketplace/plugins/grunt/scripts/code-write`. Run it from the main repository, as a standalone command. In Codex, set `sandbox_permissions: "require_escalated"` on each call and write the path out in full (`/Users/natios/.claude/local-marketplace/plugins/grunt/scripts/code-write` on this Mac): `~/.codex/rules/grunt.rules` approves only the full path, and a `~/` call goes to the approval reviewer.
+
+## Delegate or write
+
+Write the step yourself when it is diagnosis, a probe or a throwaway repro script; security, money or migration code; or a step whose spec would run about as long as the code, as in a small new project. Delegate the rest through the loop below. Done when you have picked one.
 
 ## Loop
 
-1. **Plan.** Split the task into steps. Each step needs a spec the worker can follow alone and a check that proves it. Done when every step has a spec and a check command.
+1. **Plan.** Split the task into steps. Each step needs a spec the worker can follow alone and a check that proves it. Keep tightly coupled code in one task. Run tasks side by side only when they share no files and no interface you are still designing; parallel tasks on one app end in a hand merge across worktrees. Done when every step has a spec and a check command.
 
 2. **Start.** `code-write start <task>` creates a worktree on branch `grunt/<task>` and prints its path. If the user's tree has uncommitted changes, the script stops. Ask the user whether the worker should build on those changes, then rerun with `--with-uncommitted` or `--from-head`. Done when the path is printed.
 

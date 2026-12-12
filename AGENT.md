@@ -39,7 +39,7 @@ I focus on building complex things as simple as possible. I love to find ways to
   - `unslop` on the final answer you hand the user: one checklist pass before your last message of the turn. Intermediate updates, progress notes and tool-adjacent prose skip it. Matching the surrounding style does not count, and a dense house style does not override it.
   - `cleanup` after code edits, before handoff.
   - `negative-space` when writing code that handles required data, network calls, file I/O, or parsing.
-  - `code-writer` for every step that changes more than 20 lines of code, including the fix that ends a debugging session. Smaller edits, diagnosis, probes and throwaway repro scripts stay with you.
+  - `code-writer` before any step that changes more than 20 lines of code, including the fix that ends a debugging session. The skill decides whether the worker writes it or you do.
   - The `principle-*` skills when debugging, under context pressure, refactoring, or sequencing an addition.
 
 ## Output
