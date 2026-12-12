@@ -1,0 +1,12 @@
+# Lets Codex run the grunt workers without its auto-reviewer, which otherwise
+# rejects them as exfiltration: they send repo files to the Command Code worker
+# by design. Matches only a standalone call, written with ~ or the full path.
+prefix_rule(
+    pattern = [[
+        "~/.claude/local-marketplace/plugins/grunt/scripts/bulk-read",
+        "/Users/natios/.claude/local-marketplace/plugins/grunt/scripts/bulk-read",
+        "~/.claude/local-marketplace/plugins/grunt/scripts/code-write",
+        "/Users/natios/.claude/local-marketplace/plugins/grunt/scripts/code-write",
+    ]],
+    decision = "allow",
+)

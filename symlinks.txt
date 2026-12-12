@@ -44,6 +44,7 @@ link .cursor/hooks.json ~/.cursor/hooks.json
 link .cursor/hooks ~/.cursor/hooks
 link AGENT.md ~/.agents/AGENT.md
 link AGENT.md ~/.codex/AGENTS.md
+copy codex/rules/grunt.rules ~/.codex/rules/grunt.rules
 linkeach .agents/skills ~/.claude/skills
 link AGENT.md ~/.claude/CLAUDE.md
 link claude/marketplace ~/.claude/local-marketplace

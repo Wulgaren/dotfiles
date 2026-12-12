@@ -15,6 +15,8 @@ Sends files to a cheap worker model and returns a short bullet answer led by fil
    ~/.claude/local-marketplace/plugins/grunt/scripts/bulk-read --question "How does token refresh work?" --paths src/auth.ts src/client.ts
    ```
 
+   Run it as a standalone command, with nothing chained before or after it. In Codex, set `sandbox_permissions: "require_escalated"`: the worker needs network, and `~/.codex/rules/grunt.rules` approves only a standalone call. If an approval reviewer rejects it, take the rejection as final and read the code yourself in ranges of 400 lines or fewer.
+
 2. **Narrow.** Treat the bullets as a map. When you will edit or cite code, read only the ranges the bullets name, 400 lines or fewer each.
 
 3. **Follow up.** A new question on the same files is another call. Re-sending is cheap.

@@ -7,7 +7,7 @@ description: Hand a planned implementation step to the grunt worker, which edits
 
 You are the planner and reviewer. The worker writes the code. Each _step_ is a written _spec_ in, a committed diff out. Gate each step on its check. The review is gated (below), not automatic. The task lands in the user's working tree as uncommitted edits.
 
-Script: `~/.claude/local-marketplace/plugins/grunt/scripts/code-write`. Run it from the main repository.
+Script: `~/.claude/local-marketplace/plugins/grunt/scripts/code-write`. Run it from the main repository, as a standalone command. In Codex, set `sandbox_permissions: "require_escalated"` on each call; `~/.codex/rules/grunt.rules` approves it.
 
 ## Loop
 
