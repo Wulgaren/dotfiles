@@ -5,16 +5,40 @@ vim.o.cursorline = true
 vim.o.mouse = "a"
 vim.o.clipboard = "unnamedplus"
 -- Inside Rex, yanks go to the clipboard of the machine showing the terminal (OSC 52).
--- Rex doesn't answer OSC 52 reads, so paste comes from nvim's last yank instead.
+-- Rex doesn't answer OSC 52 reads, so paste reads the local clipboard tool instead.
 if vim.env.REX_BLOCK then
 	local osc52 = require("vim.ui.clipboard.osc52")
+
 	local function last_yank()
 		return { vim.fn.split(vim.fn.getreg('"'), "\n"), vim.fn.getregtype('"') }
 	end
+
+	local function paste_cmd()
+		if vim.fn.has("mac") == 1 then
+			return { "pbpaste" }
+		elseif vim.fn.has("win32") == 1 then
+			return { "powershell", "-NoProfile", "-NoLogo", "-Command", "Get-Clipboard" }
+		elseif vim.fn.executable("wl-paste") == 1 then
+			return { "wl-paste", "--no-newline" }
+		elseif vim.fn.executable("xclip") == 1 then
+			return { "xclip", "-o", "-selection", "clipboard" }
+		end
+	end
+
+	local function paste()
+		local cmd = paste_cmd()
+		if not cmd then
+			return last_yank()
+		end
+		-- keepempty keeps the trailing empty line, which makes nvim paste linewise.
+		local lines = vim.fn.systemlist(cmd, "", 1)
+		return vim.v.shell_error == 0 and lines or last_yank()
+	end
+
 	vim.g.clipboard = {
 		name = "rex-osc52",
 		copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
-		paste = { ["+"] = last_yank, ["*"] = last_yank },
+		paste = { ["+"] = paste, ["*"] = paste },
 	}
 end
 vim.o.ignorecase = true
