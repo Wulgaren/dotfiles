@@ -144,7 +144,7 @@ alias mega-search='~/Coding/scripts/mega/mega-search.sh'
 alias insta-dl="node ~/Coding/insta-downloader/src/fastdl.ts"
 
 alias newrepo='bash ~/Coding/scripts/git/newrepo.sh'
-alias ai-usage="$HOME/Coding/ai-usage/ai-usage"
+alias aiusage="$HOME/Coding/ai-usage/ai-usage"
 
 # alias grep='rg -i'
 
@@ -229,5 +229,5 @@ export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
 alias music-tags='~/Coding/music-tags/music_tags.py'
 alias dp='dphoto'
 alias chat='/Users/natios/Coding/test/ollama-chat/run.sh'
-alias cmd='deepseek'
-alias cmdc='deepseek'
+# alias cmd='deepseek'
+# alias cmdc='deepseek'

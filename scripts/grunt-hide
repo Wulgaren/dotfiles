@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Hide grunt from every agent, for testing what the agents do without it.
+#
+#   grunt-hide off      disable the plugin and move its skills and Codex rule out of view
+#   grunt-hide on       put everything back
+#   grunt-hide status   report what is visible now
+#
+# Hiding means moving, never deleting: the fan-out symlinks in .agents/skills
+# and ~/.claude/skills, the plugin entry in settings, and ~/.codex/rules/grunt.rules
+# go to a stash under XDG state. The dotfiles repo shows the four tracked
+# symlinks as deleted while hidden, and clean again after `on`.
+#
+# Sessions already running keep the hook and skills they loaded at startup;
+# restart them to see the change.
+set -euo pipefail
+
+# scripts/ is linked into ~/.local/bin, so resolve the real path before walking up.
+self="$0"
+while [[ -L "$self" ]]; do
+  target="$(readlink "$self")"
+  [[ "$target" == /* ]] && self="$target" || self="$(dirname "$self")/$target"
+done
+root="$(cd "$(dirname "$self")/.." && pwd)"
+
+stash="${XDG_STATE_HOME:-$HOME/.local/state}/grunt-hide"
+skills=(bulk-reader code-writer playwright web-search)
+codex_rule="$HOME/.codex/rules/grunt.rules"
+plugin="grunt@natios"
+
+plugin_enabled() {
+  [[ "$(claude plugin list --json 2>/dev/null | jq -r --arg p "$plugin" '.[] | select(.id == $p) | .enabled')" == "true" ]]
+}
+
+# Move the four skill links out of one fan-out dir, keeping the dir name in the stash.
+hide_links() {
+  local sub="$1" dir="$2" name
+  mkdir -p "$stash/$sub"
+  for name in "${skills[@]}"; do
+    [[ -e "$dir/$name" || -L "$dir/$name" ]] || continue
+    mv "$dir/$name" "$stash/$sub/$name"
+    echo "hidden $dir/$name"
+  done
+}
+
+restore_links() {
+  local sub="$1" dir="$2" name
+  [[ -d "$stash/$sub" ]] || return 0
+  mkdir -p "$dir"
+  for name in "${skills[@]}"; do
+    [[ -e "$stash/$sub/$name" || -L "$stash/$sub/$name" ]] || continue
+    mv "$stash/$sub/$name" "$dir/$name"
+    echo "restored $dir/$name"
+  done
+}
+
+case "${1:-status}" in
+off)
+  hide_links agents "$root/.agents/skills"
+  hide_links claude "$HOME/.claude/skills"
+  if [[ -e "$codex_rule" ]]; then
+    mkdir -p "$stash"
+    mv "$codex_rule" "$stash/grunt.rules"
+    echo "hidden $codex_rule"
+  fi
+  if plugin_enabled; then
+    claude plugin disable "$plugin" --scope user >/dev/null
+    echo "disabled $plugin"
+  fi
+  echo "grunt is hidden; restart agent sessions to see it"
+  ;;
+
+on)
+  restore_links agents "$root/.agents/skills"
+  restore_links claude "$HOME/.claude/skills"
+  if [[ -e "$stash/grunt.rules" ]]; then
+    mkdir -p "$(dirname "$codex_rule")"
+    mv "$stash/grunt.rules" "$codex_rule"
+    echo "restored $codex_rule"
+  fi
+  if ! plugin_enabled; then
+    claude plugin enable "$plugin" --scope user >/dev/null
+    echo "enabled $plugin"
+  fi
+  rmdir "$stash/agents" "$stash/claude" "$stash" 2>/dev/null || true
+  echo "grunt is back; restart agent sessions to see it"
+  ;;
+
+status)
+  if plugin_enabled; then echo "plugin:      enabled"; else echo "plugin:      disabled"; fi
+  for name in "${skills[@]}"; do
+    [[ -e "$root/.agents/skills/$name" || -L "$root/.agents/skills/$name" ]] \
+      && echo "agents:      $name visible" || echo "agents:      $name hidden"
+  done
+  for name in "${skills[@]}"; do
+    [[ -e "$HOME/.claude/skills/$name" || -L "$HOME/.claude/skills/$name" ]] \
+      && echo "claude:      $name visible" || echo "claude:      $name hidden"
+  done
+  if [[ -e "$codex_rule" ]]; then echo "codex rule:  present"; else echo "codex rule:  hidden"; fi
+  ;;
+
+*)
+  echo "usage: grunt-hide [off|on|status]" >&2
+  exit 2
+  ;;
+esac
