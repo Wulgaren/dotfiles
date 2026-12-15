@@ -104,30 +104,8 @@ if (Get-Command rg -ErrorAction SilentlyContinue) {
     function global:grep { rg -i @args }
 }
 
-# --- deepseek (Claude Code on Command Code's Provider API) -------------------
-# The same `cmd` / `cmdc` aliases as .zshrc, so both shells launch deepseek the
-# same way. The script is bash, so it runs through Git Bash. Its bin dir has to
-# be on PATH or the scoop `claude` shim loses sed; prepend it per call and put
-# it back. A function, not an alias: PowerShell cannot alias to a bash script.
-# $__gitUsrBin = 'C:\Program Files\Git\usr\bin'
-# $__deepseek  = Join-Path $HOME '.local\bin\deepseek'
-# if ((Test-Path -LiteralPath (Join-Path $__gitUsrBin 'bash.exe')) -and
-#     (Test-Path -LiteralPath $__deepseek)) {
-#
-#     function global:__deepseek {
-#         $gitUsrBin = 'C:\Program Files\Git\usr\bin'
-#         $oldPath = $env:PATH
-#         $env:PATH = "$gitUsrBin;$oldPath"
-#         try {
-#             & "$gitUsrBin\bash.exe" (Join-Path $HOME '.local\bin\deepseek') @args
-#         } finally {
-#             $env:PATH = $oldPath
-#         }
-#     }
-#     Set-Alias cmd  __deepseek
-#     Set-Alias cmdc __deepseek
-# }
-# Remove-Variable __gitUsrBin, __deepseek -ErrorAction SilentlyContinue
+# --- commandcode ------------------------------------------------------------
+function global:cmd { commandcode @args }
 
 # --- bash means Git Bash ----------------------------------------------------
 # C:\Windows\System32\bash.exe launches WSL, which this PC does not use. The
