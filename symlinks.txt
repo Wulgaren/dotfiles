@@ -52,6 +52,7 @@ link claude/marketplace ~/.claude/local-marketplace
 # command code
 link commandcode/settings.json ~/.commandcode/settings.json
 link commandcode/mods/dim-tools.ts ~/.commandcode/mods/dim-tools.ts
+link commandcode/mods/early-title.ts ~/.commandcode/mods/early-title.ts
 
 # claude code
 link claude/settings.json ~/.claude/settings.json

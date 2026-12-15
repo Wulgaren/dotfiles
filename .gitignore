@@ -7,3 +7,5 @@ history.jsonl
 opencode/service.json
 .cursor/cli-config.json
 *.bak-before-win
+
+.agents/skills/vari*
