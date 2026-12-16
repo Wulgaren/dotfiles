@@ -14,9 +14,10 @@ $script:__profileT0 = [Environment]::TickCount
 # PSReadLine costs about 120 ms: the module load plus the first option call.
 # Only a person at a keyboard can use it, so tools that spawn powershell.exe
 # without -NoProfile skip it. A real console reports a window size; anything
-# redirected does not.
+# redirected does not. Rex terminals also skip it; they hand off to zsh or
+# run agent shells, where the extra startup time is not worth having.
 $__lineEditing = $false
-if (-not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) {
+if (-not $env:REX_BLOCK -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) {
     try {
         $null = [Console]::WindowWidth
         $__lineEditing = $true
