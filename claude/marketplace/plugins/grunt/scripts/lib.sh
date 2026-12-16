@@ -19,6 +19,14 @@ GRUNT_FALLBACK_MODEL="${GRUNT_FALLBACK_MODEL:-deepseek/deepseek-v4.1-flash}"
 GRUNT_SEARCH_MODEL="${GRUNT_SEARCH_MODEL:-}"
 GRUNT_LOG="${GRUNT_LOG:-$HOME/.claude/grunt.log}"
 
+# What every review prompt asks for (code-write review, review-branch). The
+# test scenarios feed the caller's exercise pass after the last review.
+GRUNT_REVIEW_RULES="Read as much surrounding code as you need. Report only actionable problems: correctness bugs, missed cases, security issues, broken repo conventions, dead code, tests that prove nothing. Skip style opinions and praise.
+
+Each finding needs the file and line, why it matters, and the smallest fix. Order the findings by severity. When the series is sound, say so in one sentence.
+
+After the findings, write a section headed Test scenarios: the flows that prove this change works once it runs, covering every behaviour the diff adds or changes. One line each: the starting point, the action, the expected result. Include the edge cases the diff handles and one check that neighbouring behaviour still works. End each line with test: <existing test file that should hold it> when the repo's test suites can check it, or manual when only someone driving the running app can. Write it whether or not the code is sound."
+
 # The editing worker's OS sandbox. On macOS, sandbox-exec fences every write to
 # the worktree and the paths below, so a worker that ignores its spec still
 # cannot reach the user's files. A Command Code deny rule cannot do this: it

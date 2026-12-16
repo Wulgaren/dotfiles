@@ -46,13 +46,18 @@ Write the step yourself when it is diagnosis, a probe or a throwaway repro scrip
 
    When you do run the review:
    - Findings are claims. Verify each against the code.
+   - The reply ends with a **Test scenarios** section. Keep the one from the last review for step 6.
    - Small findings: fix them yourself in the worktree, re-read the delta, then **finish**. Do not re-run the review for planner self-fixes.
    - Larger findings: `code-write step <task> --continue --spec "<review notes>" --check "<cmd>"`, then review the series **once** more. Cap at one review round-trip per task unless a new high-severity risk appears after that continue.
    - The review runs on Command Code deepseek flash at high effort. A missing verdict is not clean; rerun the review once.
 
    On user stop or `code-write abort`, abort before starting another review. Abort kills an in-flight review for that task.
 
-5. **Finish.** `code-write finish <task>` applies the whole task to the user's working tree, prints a diff stat, and deletes the worktree and branch. Continue the normal workflow (exercise the flow, build, cleanup) in the main tree. If the patch does not apply, the user's tree changed during the task. The worktree stays, so resolve it by hand.
+5. **Finish.** `code-write finish <task>` applies the whole task to the user's working tree, prints a diff stat, and deletes the worktree and branch. If the patch does not apply, the user's tree changed during the task. The worktree stays, so resolve it by hand.
+
+6. **Exercise.** In the main tree, take the last review's Test scenarios; with the review skipped, write them yourself from the task diff, one line each: starting point, action, expected result. Add any behaviour the list missed. Write every `test:` scenario into the repo as a test beside the ones the file already holds, so it stays in the suite: each must fail with the change reverted, checked through the public interface the way the `tdd` skill describes. Run the `manual` scenarios through the real flow: the command, the page (the `playwright` skill for a web UI). A failing scenario is a bug: fix it and rerun that scenario. Done when every scenario passed, or you have told the user which ones you could not run and why. Then build and clean up as usual.
+
+   **Friction**: when a scenario fights you (no way to drive it, missing data or access, a flaky run, a step you had to guess), tell the user what blocked it and propose the smallest change to this skill or the grunt scripts that would remove the block. Edit them only after the user agrees.
 
 ## Limits
 

@@ -44,6 +44,8 @@ if (( rc != 0 )); then bad "command-code clean" "exit $rc: $err"
 elif [[ "$out" != *"review: clean"* ]]; then bad "command-code clean" "stdout lacks 'review: clean': $out"
 elif ! grep -q MARKER_LINE "$STUB_DIR/cc.prompt"; then bad "command-code clean" "review prompt lacks the diff"
 elif ! grep -q "before it becomes a pull request" "$STUB_DIR/cc.prompt"; then bad "command-code clean" "review prompt lacks the branch sentence"
+elif ! grep -q "Test scenarios" "$STUB_DIR/cc.prompt"; then bad "command-code clean" "review prompt does not ask for test scenarios"
+elif ! grep -q "test: <" "$STUB_DIR/cc.prompt"; then bad "command-code clean" "review prompt does not ask which scenarios become repo tests"
 elif [[ "$(<"$STUB_DIR/cc.args")" != *--effort* || "$(<"$STUB_DIR/cc.args")" != *high* ]]; then bad "command-code clean" "command-code ran without --effort high: $(<"$STUB_DIR/cc.args")"
 elif [[ "$(<"$STUB_DIR/cc.args")" != *deepseek* ]]; then bad "command-code clean" "command-code ran without a deepseek model: $(<"$STUB_DIR/cc.args")"
 else ok "command-code clean"; fi

@@ -44,9 +44,7 @@ log="$(git log --format='%h %s' "$base"..HEAD)"
 diff="$(git diff "$base"...HEAD -- .)"
 prompt="You review one branch in this repository before it becomes a pull request. Judge the code, not the author's summary.
 
-Read as much surrounding code as you need. Report only actionable problems: correctness bugs, missed cases, security issues, broken repo conventions, dead code, tests that prove nothing. Skip style opinions and praise.
-
-Each finding needs the file and line, why it matters, and the smallest fix. Order the findings by severity. When the series is sound, say so in one sentence.
+$GRUNT_REVIEW_RULES
 
 The author's intent:
 ${intent:-(not given)}

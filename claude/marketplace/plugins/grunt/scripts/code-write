@@ -292,9 +292,7 @@ review() {
   diff="$(git -C "$worktree" diff "$base" HEAD -- .)"
   prompt="You review one finished task in this repository before it reaches the user's tree. Judge the code, not the author's summary.
 
-Read as much surrounding code as you need. Report only actionable problems: correctness bugs, missed cases, security issues, broken repo conventions, dead code, tests that prove nothing. Skip style opinions and praise.
-
-Each finding needs the file and line, why it matters, and the smallest fix. Order the findings by severity. When the series is sound, say so in one sentence.
+$GRUNT_REVIEW_RULES
 
 The planner's intent:
 ${intent:-(not given)}
