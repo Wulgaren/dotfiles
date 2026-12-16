@@ -270,7 +270,7 @@ review() {
   has_changes && commit_all "orchestrator edits"
 
   # Stop the loop where the skill says to. Without this, re-running `review`
-  # re-sends the same diff to a frontier model until it finally says clean.
+  # re-sends the same diff to the reviewer until it finally says clean.
   local reviewed last head
   reviewed="$(cat "$(state_file reviews)" 2>/dev/null || printf '0')"
   reviewed="${reviewed:-0}"
@@ -283,9 +283,9 @@ review() {
     die "nothing changed since the last review of '$task'. Run a step with --continue, fix it yourself, or run: code-write finish $task"
   fi
 
-  # The reviewers see the whole series at once, so they can judge the task
-  # rather than each step in isolation. Neither has an access flag, so they
-  # read files but cannot edit or commit.
+  # The reviewer sees the whole series at once, so it can judge the task
+  # rather than each step in isolation. It has no access flag, so it reads
+  # files but cannot edit or commit.
   local base log diff prompt
   base="$(cat "$(state_file base)")"
   log="$(git -C "$worktree" log --format='%h %s' "$base"..HEAD)"
@@ -310,38 +310,26 @@ $diff
 End with exactly one line, either VERDICT: clean or VERDICT: changes-needed."
 
   cd "$worktree"
-  # Sol reviews the series through the codex CLI. When codex is missing, not
-  # signed in, or out of credits, the same prompt runs on the Command Code
-  # fallback model at high effort. Record this process so `abort` can kill an
-  # in-flight review before removing the worktree.
+  # The deepseek reviewer runs through Command Code at high effort. Record
+  # this process so `abort` can kill an in-flight review before removing the
+  # worktree.
   printf '%s\n' "$$" >"$(state_file review-pid)"
-  local sol_status=0 sol_text="" sol_note="" reviewer_text="" reviewer_verdict=""
-  local reviewer_label="$GRUNT_REVIEW_MODEL (codex)"
+  local reviewer_text="" reviewer_verdict=""
+  local reviewer_label="$GRUNT_REVIEW_MODEL (command-code, high)"
   # The EXIT trap runs after this function's locals are gone, so the temp path
   # it cleans up stays global. The directory is what survives a killed worker:
   # grunt_try's own cleanup never runs in that case.
-  sol_tmp="$(mktemp -d)"
-  trap 'rm -rf "$sol_tmp"; rm -f "$(state_file review-pid)"' EXIT
+  review_tmp="$(mktemp -d)"
+  trap 'rm -rf "$review_tmp"; rm -f "$(state_file review-pid)"' EXIT
 
-  if GRUNT_WORKER_TMP="$sol_tmp" grunt_try codex "$GRUNT_REVIEW_MODEL" read "$prompt"; then
-    sol_text="$WORKER_TEXT"
-    reviewer_text="$sol_text"
-    reviewer_verdict="$(printf '%s\n' "$reviewer_text" | grep -o 'VERDICT: [a-z-]*' | tail -1 || true)"
-  else
-    sol_status=1
-    sol_note="$WORKER_ERROR"
-  fi
-  rm -rf "$sol_tmp"
-
-  if (( sol_status != 0 )) || [[ -z "$reviewer_verdict" ]]; then
-    printf '## review: %s (codex): unusable (%s)\n%s\n\n' \
-      "$GRUNT_REVIEW_MODEL" "${sol_note:-no verdict line}" "$sol_text"
-    printf 'review: falling back to %s (command-code, high effort).\n' "$GRUNT_FALLBACK_MODEL" >&2
-    GRUNT_EFFORT=high grunt_worker commandcode "$GRUNT_FALLBACK_MODEL" read "$prompt"
+  if GRUNT_WORKER_TMP="$review_tmp" GRUNT_EFFORT=high grunt_try commandcode "$GRUNT_REVIEW_MODEL" read "$prompt"; then
     reviewer_text="$WORKER_TEXT"
     reviewer_verdict="$(printf '%s\n' "$reviewer_text" | grep -o 'VERDICT: [a-z-]*' | tail -1 || true)"
-    reviewer_label="$GRUNT_FALLBACK_MODEL (command-code, high)"
+  else
+    printf '## review: %s: unusable (%s)\n' \
+      "$reviewer_label" "${WORKER_ERROR:-no reply}" >&2
   fi
+  rm -rf "$review_tmp"
   trap - EXIT
   rm -f "$(state_file review-pid)"
 

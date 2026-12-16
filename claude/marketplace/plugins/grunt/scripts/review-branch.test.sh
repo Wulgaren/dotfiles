@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fixture test for review-branch. Builds a throwaway repo with a feature
-# branch and stubs codex and command-code on PATH, so the reviewer chain runs
+# branch and stubs command-code on PATH, so the reviewer chain runs
 # without a model. Exits 1 when any case fails.
 # usage: review-branch.test.sh [path-to-review-branch]   (default: the sibling review-branch)
 review="${1:-$(dirname "$0")/review-branch}"
@@ -20,27 +20,15 @@ git -C "$repo" add file.txt
 git -C "$repo" commit -q -m feature
 
 bin="$d/bin"; stub="$d/stub"; mkdir -p "$bin" "$stub"
-cat >"$bin/codex" <<'EOF'
-#!/usr/bin/env bash
-cat >"$STUB_DIR/codex.prompt"
-out=""; prev=""
-for a in "$@"; do
-  [[ "$prev" == "--output-last-message" ]] && out="$a"
-  prev="$a"
-done
-[[ -n "${CODEX_REPLY:-}" ]] && printf '%s' "$CODEX_REPLY" >"$out"
-printf '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}\n'
-exit "${CODEX_EXIT:-0}"
-EOF
 cat >"$bin/command-code" <<'EOF'
 #!/usr/bin/env bash
 cat >"$STUB_DIR/cc.prompt"
 printf '%s\n' "$*" >"$STUB_DIR/cc.args"
 jq -nc --arg t "${CC_REPLY:-}" '{type:"result",subtype:"success",finalText:$t,usage:{inputTokens:1,outputTokens:1}}'
 EOF
-chmod +x "$bin/codex" "$bin/command-code"
+chmod +x "$bin/command-code"
 export PATH="$bin:$PATH" STUB_DIR="$stub" GRUNT_LOG="$d/grunt.log"
-export CODEX_REPLY="" CC_REPLY="" CODEX_EXIT=0
+export CC_REPLY=""
 
 out=""; err=""; rc=0
 run() { # run [review-branch args...]
@@ -51,31 +39,33 @@ run() { # run [review-branch args...]
 ok()  { echo "ok   $1"; }
 bad() { echo "FAIL $1: ${2:-}"; fail=1; }
 
-CODEX_REPLY=$'fine\nVERDICT: clean'; CC_REPLY=""; run
-if (( rc != 0 )); then bad "codex clean" "exit $rc: $err"
-elif [[ "$out" != *"review: clean"* ]]; then bad "codex clean" "stdout lacks 'review: clean': $out"
-elif ! grep -q MARKER_LINE "$STUB_DIR/codex.prompt"; then bad "codex clean" "codex prompt lacks the diff"
-elif ! grep -q "before it becomes a pull request" "$STUB_DIR/codex.prompt"; then bad "codex clean" "codex prompt lacks the branch sentence"
-elif [[ -e "$STUB_DIR/cc.prompt" ]]; then bad "codex clean" "fallback ran on a clean verdict"
-else ok "codex clean"; fi
+CC_REPLY=$'fine\nVERDICT: clean'; run
+if (( rc != 0 )); then bad "command-code clean" "exit $rc: $err"
+elif [[ "$out" != *"review: clean"* ]]; then bad "command-code clean" "stdout lacks 'review: clean': $out"
+elif ! grep -q MARKER_LINE "$STUB_DIR/cc.prompt"; then bad "command-code clean" "review prompt lacks the diff"
+elif ! grep -q "before it becomes a pull request" "$STUB_DIR/cc.prompt"; then bad "command-code clean" "review prompt lacks the branch sentence"
+elif [[ "$(<"$STUB_DIR/cc.args")" != *--effort* || "$(<"$STUB_DIR/cc.args")" != *high* ]]; then bad "command-code clean" "command-code ran without --effort high: $(<"$STUB_DIR/cc.args")"
+elif [[ "$(<"$STUB_DIR/cc.args")" != *deepseek* ]]; then bad "command-code clean" "command-code ran without a deepseek model: $(<"$STUB_DIR/cc.args")"
+else ok "command-code clean"; fi
 
-CODEX_REPLY=$'a bug\nVERDICT: changes-needed'; CC_REPLY=""; run
-if (( rc != 1 )); then bad "codex changes-needed" "want exit 1, got $rc"; else ok "codex changes-needed"; fi
+CC_REPLY=$'a bug\nVERDICT: changes-needed'; run
+if (( rc != 1 )); then bad "command-code changes-needed" "want exit 1, got $rc"; else ok "command-code changes-needed"; fi
 
-CODEX_REPLY="no verdict here"; CC_REPLY=$'ok\nVERDICT: clean'; run
-if (( rc != 0 )); then bad "fallback on no verdict" "exit $rc: $err"
-elif [[ "$(<"$STUB_DIR/cc.args")" != *--effort* || "$(<"$STUB_DIR/cc.args")" != *high* ]]; then bad "fallback on no verdict" "command-code ran without --effort high: $(<"$STUB_DIR/cc.args")"
-else ok "fallback on no verdict"; fi
+CC_REPLY="no verdict here"; run
+if (( rc != 1 )); then bad "no verdict" "want exit 1, got $rc"
+elif [[ "$err" != *"no verdict line"* ]]; then bad "no verdict" "stderr: $err"
+else ok "no verdict"; fi
 
-CODEX_REPLY="boom"; CODEX_EXIT=1; CC_REPLY=$'ok\nVERDICT: clean'; run
-if (( rc != 0 )); then bad "fallback on codex failure" "exit $rc: $err"; else ok "fallback on codex failure"; fi
-CODEX_EXIT=0
+CC_REPLY=""; run
+if (( rc != 1 )); then bad "command-code failure" "want exit 1, got $rc"
+elif [[ "$err" != *failed* ]]; then bad "command-code failure" "stderr: $err"
+else ok "command-code failure"; fi
 
 printf 'dirty\n' >>"$repo/file.txt"
-CODEX_REPLY=$'fine\nVERDICT: clean'; run
+CC_REPLY=$'fine\nVERDICT: clean'; run
 if (( rc != 1 )); then bad "uncommitted tracked change" "exit $rc"
 elif [[ "$err" != *uncommitted* ]]; then bad "uncommitted tracked change" "stderr: $err"
-elif [[ -e "$STUB_DIR/codex.prompt" ]]; then bad "uncommitted tracked change" "codex was called"
+elif [[ -e "$STUB_DIR/cc.prompt" ]]; then bad "uncommitted tracked change" "command-code was called"
 else ok "uncommitted tracked change"; fi
 git -C "$repo" checkout -q -- .
 
@@ -93,7 +83,7 @@ else ok "bad base"; fi
 
 run --intent "fix the thing"
 if (( rc != 0 )); then bad "intent in prompt" "exit $rc: $err"
-elif ! grep -q "fix the thing" "$STUB_DIR/codex.prompt"; then bad "intent in prompt" "codex prompt lacks the intent"
+elif ! grep -q "fix the thing" "$STUB_DIR/cc.prompt"; then bad "intent in prompt" "review prompt lacks the intent"
 else ok "intent in prompt"; fi
 
 rm -rf "$d"; exit $fail

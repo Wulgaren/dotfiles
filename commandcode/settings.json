@@ -46,6 +46,12 @@
       "Shell(git checkout -- *)",
       "Shell(git checkout .)",
       "Shell(git push*)",
+      "Shell(git -C * clean *)",
+      "Shell(git -C * reset --hard*)",
+      "Shell(git -C * restore *)",
+      "Shell(git -C * checkout -- *)",
+      "Shell(git -C * checkout .)",
+      "Shell(git -C * push*)",
       "Shell(npm install -g*)",
       "Shell(sudo *)"
     ]

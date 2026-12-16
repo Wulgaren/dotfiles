@@ -7,13 +7,13 @@
 # non-zero with a readable reason when the run fails. A "backend:id" session
 # resumes that worker instead of starting one.
 #
-# Backends: commandcode (workers, through the command-code CLI) and codex (the
-# whole-task review and the Playwright UI exerciser). Config vars and defaults
-# are documented in the plugin README.
+# Backends: commandcode (workers and the whole-task review, through the
+# command-code CLI) and codex (the Playwright UI exerciser). Config vars and
+# defaults are documented in the plugin README.
 
 GRUNT_MODEL="${GRUNT_MODEL:-}"
 GRUNT_CODER_MODEL="${GRUNT_CODER_MODEL:-deepseek/deepseek-v4.1-flash}"
-GRUNT_REVIEW_MODEL="${GRUNT_REVIEW_MODEL:-gpt-6.1-sol}"
+GRUNT_REVIEW_MODEL="${GRUNT_REVIEW_MODEL:-deepseek/deepseek-v4.1-flash}"
 GRUNT_UI_MODEL="${GRUNT_UI_MODEL:-gpt-6.2-sol}"
 GRUNT_FALLBACK_MODEL="${GRUNT_FALLBACK_MODEL:-deepseek/deepseek-v4.1-flash}"
 GRUNT_SEARCH_MODEL="${GRUNT_SEARCH_MODEL:-}"
@@ -225,7 +225,7 @@ run_backend() {
 }
 
 # Like grunt_worker, but returns 1 with WORKER_ERROR set instead of exiting, so
-# a caller can fall back to another reviewer.
+# a caller can clean up and report the failure itself.
 grunt_try() {
   local backend="$1" model="$2" access="$3" prompt="$4" session="${5:-}"
   local raw err started id="" resumed=""

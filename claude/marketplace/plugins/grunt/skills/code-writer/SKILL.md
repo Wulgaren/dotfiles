@@ -36,7 +36,7 @@ Write the step yourself when it is diagnosis, a probe or a throwaway repro scrip
 
    Each `step` already printed its own diff, so the task diff is usually complete in your context. Reopen a file in the worktree only when the diff leaves a question the diff cannot answer, and answer it in one call: `sed -n 'A,Bp'` over several ranges in a single Bash call costs one request, where one Read per file costs one each.
 
-   **Run** `code-write review <task> --intent "<one sentence>"` (Sol on the full series, falling back to Command Code deepseek flash at high effort when Sol fails) only when any of these is true:
+   **Run** `code-write review <task> --intent "<one sentence>"` (Command Code deepseek flash at high effort on the full series) only when any of these is true:
    - new or changed behaviour in logic, API, data, auth, money, or migrations
    - multi-file structural change (new module, shared helper, cross-layer wiring)
    - the check is weak relative to the risk (typecheck-only on a behaviour change, or no focused test where one belongs)
@@ -48,7 +48,7 @@ Write the step yourself when it is diagnosis, a probe or a throwaway repro scrip
    - Findings are claims. Verify each against the code.
    - Small findings: fix them yourself in the worktree, re-read the delta, then **finish**. Do not re-run the review for planner self-fixes.
    - Larger findings: `code-write step <task> --continue --spec "<review notes>" --check "<cmd>"`, then review the series **once** more. Cap at one review round-trip per task unless a new high-severity risk appears after that continue.
-   - The review runs on Sol and falls back to Command Code deepseek flash at high effort when Sol fails. A missing verdict is not clean; rerun the review once.
+   - The review runs on Command Code deepseek flash at high effort. A missing verdict is not clean; rerun the review once.
 
    On user stop or `code-write abort`, abort before starting another review. Abort kills an in-flight review for that task.
 

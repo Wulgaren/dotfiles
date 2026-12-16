@@ -52,4 +52,14 @@ export ANTHROPIC_SMALL_FAST_MODEL="$MODEL"
 # the model ID, so it would otherwise assume a default window and compact early.
 export CLAUDE_CODE_MAX_CONTEXT_TOKENS="${DEEPSEEK_CONTEXT:-1000000}"
 
-exec claude "$@"
+# Auto mode's permission classifier runs on this same slow endpoint and adds
+# 1-2s to most Bash calls. Skip prompts instead, the way CommandCode's yolo mode
+# does, and keep CommandCode's ask list: its Shell(...) rules become Bash(...).
+# Claude Code still prompts for ask rules in bypass mode, chained commands included.
+CC_SETTINGS="$HOME/.commandcode/settings.json"
+if ! ASK_SETTINGS="$(jq -ce '{permissions: {ask: [.permissions.ask[] | sub("^Shell\\("; "Bash(")]}}' "$CC_SETTINGS")"; then
+  echo "deepseek: cannot read permissions.ask from $CC_SETTINGS" >&2
+  exit 1
+fi
+
+exec claude --permission-mode bypassPermissions --settings "$ASK_SETTINGS" "$@"

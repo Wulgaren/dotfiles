@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Review the current branch before it becomes a pull request. Same reviewer
-# chain as `code-write review` (Sol via codex, falling back to Command Code at
-# high effort), but without a grunt task worktree and without the review limit.
+# Review the current branch before it becomes a pull request. Same reviewer as
+# `code-write review` (Command Code deepseek at high effort), but without a
+# grunt task worktree and without the review limit.
 #
 #   review-branch [--base <branch>] [--intent "<what the change is for>"]
 
@@ -61,34 +61,21 @@ $diff
 
 End with exactly one line, either VERDICT: clean or VERDICT: changes-needed."
 
-# Sol reviews the branch through the codex CLI. When codex is missing, not
-# signed in, or out of credits, the same prompt runs on the Command Code
-# fallback model at high effort.
-sol_status=0 sol_text="" sol_note="" reviewer_text="" reviewer_verdict=""
-reviewer_label="$GRUNT_REVIEW_MODEL (codex)"
-sol_tmp="$(mktemp -d)"
-trap 'rm -rf "$sol_tmp"' EXIT
+reviewer_verdict=""
+reviewer_label="$GRUNT_REVIEW_MODEL (command-code, high)"
+reviewer_tmp="$(mktemp -d)"
+trap 'rm -rf "$reviewer_tmp"' EXIT
 
-if GRUNT_WORKER_TMP="$sol_tmp" grunt_try codex "$GRUNT_REVIEW_MODEL" read "$prompt"; then
-  sol_text="$WORKER_TEXT"
-  reviewer_text="$sol_text"
-  reviewer_verdict="$(printf '%s\n' "$reviewer_text" | grep -o 'VERDICT: [a-z-]*' | tail -1 || true)"
-else
-  sol_status=1
-  sol_note="$WORKER_ERROR"
+if ! GRUNT_WORKER_TMP="$reviewer_tmp" GRUNT_EFFORT=high grunt_try commandcode "$GRUNT_REVIEW_MODEL" read "$prompt"; then
+  rm -rf "$reviewer_tmp"
+  trap - EXIT
+  printf 'review: %s failed: %s\n' "$reviewer_label" "${WORKER_ERROR:-no reply}" >&2
+  exit 1
 fi
-rm -rf "$sol_tmp"
-
-if (( sol_status != 0 )) || [[ -z "$reviewer_verdict" ]]; then
-  printf '## review: %s (codex): unusable (%s)\n%s\n\n' \
-    "$GRUNT_REVIEW_MODEL" "${sol_note:-no verdict line}" "$sol_text"
-  printf 'review: falling back to %s (command-code, high effort).\n' "$GRUNT_FALLBACK_MODEL" >&2
-  GRUNT_EFFORT=high grunt_worker commandcode "$GRUNT_FALLBACK_MODEL" read "$prompt"
-  reviewer_text="$WORKER_TEXT"
-  reviewer_verdict="$(printf '%s\n' "$reviewer_text" | grep -o 'VERDICT: [a-z-]*' | tail -1 || true)"
-  reviewer_label="$GRUNT_FALLBACK_MODEL (command-code, high)"
-fi
+rm -rf "$reviewer_tmp"
 trap - EXIT
+reviewer_text="$WORKER_TEXT"
+reviewer_verdict="$(printf '%s\n' "$reviewer_text" | grep -o 'VERDICT: [a-z-]*' | tail -1 || true)"
 
 printf '## review: %s\n%s\n\n' "$reviewer_label" "$reviewer_text"
 
