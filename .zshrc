@@ -141,7 +141,7 @@ alias researcher='cd ~/Coding/researcher && cmdc'
 alias music-backup='~/Coding/scripts/mega/mega-sync-missing.sh'
 alias mega-search='~/Coding/scripts/mega/mega-search.sh'
 
-alias insta-dl="node ~/Coding/insta-downloader/src/fastdl.ts"
+alias insta-dl="~/Coding/insta-downloader/scripts/insta-dl-windows.sh"
 
 alias newrepo='bash ~/Coding/scripts/git/newrepo.sh'
 alias aiusage="$HOME/Coding/ai-usage/ai-usage"
