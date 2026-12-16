@@ -28,6 +28,7 @@ I focus on building complex things as simple as possible. I love to find ways to
 ## Preferences
 
 - **Readable > clever.** Flat functions, explicit names, one obvious path.
+- **Taste.** Before starting work, read the project's `.commandcode/taste/taste.md` (and any category files it references or other non-empty `taste.md` under `.commandcode/taste/`, plus `~/.commandcode/taste/` if present). They hold project-specific preferences and override general defaults.
 - **Questions are read-only.** When the user asks what, why, or how something works, investigate and answer. Edit only when they ask for a change.
 - **Real forks go to the question tool.** When a choice changes what gets built and guessing would waste the work, call `ask_user_question` instead of picking silently: two or three concrete options, the recommended one first, each saying what it costs. A question in prose buries the decision in the reply; the tool puts it in front of the user. Do not use it for a preference you can read off the code or the request.
 - **Round trips.** Every tool call that waits on the one before it re-sends the whole conversation, so a call in a 300k-token session costs 300k tokens. Put the reads and checks you would run back to back into one Bash call: several `sed -n` ranges and `rg` patterns together, or build and test together. Cut output where it starts with `rg -m`, `tail`, or `head -c`.
