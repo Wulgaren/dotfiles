@@ -25,7 +25,6 @@ export PATH="$HOME/.local/bin:$PATH"
 if [[ "$OSTYPE" == darwin* ]]; then
   source /opt/homebrew/share/powerlevel10k/powerlevel10k.zsh-theme
   export PATH=/Applications/MEGAcmd.app/Contents/MacOS:$PATH
-  export PATH="$HOME/.dotnet/tools:$PATH"
 elif [[ "$OSTYPE" == linux-gnu* ]]; then
   if [[ -r /usr/share/zsh-theme-powerlevel10k/powerlevel10k.zsh-theme ]]; then
     source /usr/share/zsh-theme-powerlevel10k/powerlevel10k.zsh-theme
