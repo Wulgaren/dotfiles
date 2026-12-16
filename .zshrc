@@ -145,6 +145,7 @@ alias insta-dl="~/Coding/insta-downloader/scripts/insta-dl-windows.sh"
 
 alias newrepo='bash ~/Coding/scripts/git/newrepo.sh'
 alias aiusage="$HOME/Coding/ai-usage/ai-usage"
+alias transfer='~/Coding/transferit/share'
 
 # alias grep='rg -i'
 
