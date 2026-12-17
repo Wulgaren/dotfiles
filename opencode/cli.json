@@ -19,6 +19,9 @@
     "image_preview": true
   },
   "highlights": true,
+  "experimental": {
+    "compaction_fold": true
+  },
   "plugins": [
       "opencode-session-usage",
       "./plugins/ai-usage"
