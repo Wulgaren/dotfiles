@@ -7,7 +7,7 @@
 #
 # Hiding means moving, never deleting: the fan-out symlinks in .agents/skills
 # and ~/.claude/skills, the plugin entry in settings, and ~/.codex/rules/grunt.rules
-# go to a stash under XDG state. The dotfiles repo shows the four tracked
+# go to a stash under XDG state. The dotfiles repo shows the three tracked
 # symlinks as deleted while hidden, and clean again after `on`.
 #
 # Sessions already running keep the hook and skills they loaded at startup;
@@ -23,7 +23,7 @@ done
 root="$(cd "$(dirname "$self")/.." && pwd)"
 
 stash="${XDG_STATE_HOME:-$HOME/.local/state}/grunt-hide"
-skills=(bulk-reader code-writer playwright web-search)
+skills=(bulk-reader code-writer playwright)
 codex_rule="$HOME/.codex/rules/grunt.rules"
 plugin="grunt@natios"
 

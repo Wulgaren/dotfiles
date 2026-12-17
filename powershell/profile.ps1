@@ -105,30 +105,24 @@ if (Get-Command rg -ErrorAction SilentlyContinue) {
     function global:grep { rg -i @args }
 }
 
-# --- deepseek (Claude Code on Command Code's Provider API) -------------------
-# The same `cmd` / `cmdc` aliases as .zshrc, so both shells launch deepseek the
-# same way. The script is bash, so it runs through Git Bash. Its bin dir has to
-# be on PATH or the scoop `claude` shim loses sed; prepend it per call and put
-# it back. A function, not an alias: PowerShell cannot alias to a bash script.
-$__gitUsrBin = 'C:\Program Files\Git\usr\bin'
-$__deepseek  = Join-Path $HOME '.local\bin\deepseek'
-if ((Test-Path -LiteralPath (Join-Path $__gitUsrBin 'bash.exe')) -and
-    (Test-Path -LiteralPath $__deepseek)) {
-
-    function global:__deepseek {
-        $gitUsrBin = 'C:\Program Files\Git\usr\bin'
-        $oldPath = $env:PATH
-        $env:PATH = "$gitUsrBin;$oldPath"
-        try {
-            & "$gitUsrBin\bash.exe" (Join-Path $HOME '.local\bin\deepseek') @args
-        } finally {
-            $env:PATH = $oldPath
-        }
-    }
-    Set-Alias cmd  __deepseek
-    Set-Alias cmdc __deepseek
+# --- opencode model aliases -------------------------------------------------
+# Mirrors .zshrc: cmd/cmdc start on Command Code's DeepSeek V4.1 Flash, claude
+# on Claude Agent's Opus 5.5, and opus on Anthropic's Opus 5.5 (API key).
+# `opencode mini` is the interactive interface that takes --model; the
+# full-screen TUI has no model flag.
+function global:__opencode-deepseek {
+    & opencode mini --model 'commandcode/deepseek/deepseek-v4.1-flash' @args
 }
-Remove-Variable __gitUsrBin, __deepseek -ErrorAction SilentlyContinue
+function global:__opencode-claude {
+    & opencode mini --model 'claude-agent/opus' @args
+}
+function global:__opencode-opus {
+    & opencode mini --model 'anthropic/claude-opus-5-5' @args
+}
+Set-Alias cmd    __opencode-deepseek
+Set-Alias cmdc   __opencode-deepseek
+Set-Alias claude __opencode-claude
+Set-Alias opus   __opencode-opus
 
 # --- bash means Git Bash ----------------------------------------------------
 # C:\Windows\System32\bash.exe launches WSL, which this PC does not use. The
