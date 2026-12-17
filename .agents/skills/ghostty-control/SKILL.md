@@ -1,6 +1,6 @@
 ---
 name: ghostty-control
-description: Use when starting, typing into, or reading a Ghostty tab on the Mac: opening a tab on a command, sending text or keys, capturing the visible screen or scrollback.
+description: 'Use when starting, typing into, or reading a Ghostty tab on the Mac: opening a tab on a command, sending text or keys, capturing the visible screen or scrollback.'
 ---
 
 # Controlling Ghostty on macOS

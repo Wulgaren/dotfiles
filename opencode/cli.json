@@ -13,7 +13,7 @@
     "sidebar": "auto",
     "grouping": "auto",
     "tps": true,
-    "verbosity": "medium"
+    "verbosity": "low"
   },
   "prompt": {
     "image_preview": false
