@@ -24,6 +24,9 @@ cat >"$bin/command-code" <<'EOF'
 #!/usr/bin/env bash
 cat >"$STUB_DIR/cc.prompt"
 printf '%s\n' "$*" >"$STUB_DIR/cc.args"
+if [[ -n "${CC_SESSION:-}" && "$*" == *--verbose* ]]; then
+  printf 'session: %s\n' "$CC_SESSION" >&2
+fi
 if [[ -n "${CC_EXIT:-}" ]]; then exit "$CC_EXIT"; fi
 if [[ -n "${CC_HANG:-}" ]]; then exec sleep 60; fi
 jq -nc --arg t "${CC_REPLY:-}" '{type:"result",subtype:"success",finalText:$t,usage:{inputTokens:1,outputTokens:1}}'
@@ -67,6 +70,23 @@ export CC_HANG=1 GRUNT_TIMEOUT=1; run; unset CC_HANG GRUNT_TIMEOUT
 if (( rc != 1 )); then bad "timeout" "want exit 1, got $rc"
 elif [[ "$err" != *"timed out"* ]]; then bad "timeout" "stderr: $err"
 else ok "timeout"; fi
+
+sid="11111111-2222-3333-4444-555555555555"
+fake_home="$d/home"
+mkdir -p "$fake_home/.commandcode/projects/test-project"
+session_file="$fake_home/.commandcode/projects/test-project/$sid.jsonl"
+touch "$session_file"
+export CC_HANG=1 CC_SESSION="$sid" GRUNT_TIMEOUT=1
+HOME="$fake_home" run
+unset CC_HANG CC_SESSION GRUNT_TIMEOUT
+row="$(tail -1 "$GRUNT_LOG")"
+row_status="$(awk -F'\t' '{print $11}' <<<"$row")"
+row_session="$(awk -F'\t' '{print $12}' <<<"$row")"
+if (( rc != 1 )); then bad "failed review logged" "want exit 1, got $rc"
+elif [[ "$err" != *"command-code session: $session_file"* ]]; then bad "failed review logged" "stderr lacks session path: $err"
+elif [[ "$row_status" != "failed: timed out after 1s" ]]; then bad "failed review logged" "status column: $row_status"
+elif [[ "$row_session" != "$session_file" ]]; then bad "failed review logged" "session column: $row_session"
+else ok "failed review logged"; fi
 
 CC_REPLY=$'a bug\nVERDICT: changes-needed'; run
 if (( rc != 1 )); then bad "command-code changes-needed" "want exit 1, got $rc"; else ok "command-code changes-needed"; fi

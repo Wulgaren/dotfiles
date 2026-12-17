@@ -326,6 +326,9 @@ End with exactly one line, either VERDICT: clean or VERDICT: changes-needed."
   else
     printf '## review: %s: unusable (%s)\n' \
       "$reviewer_label" "${WORKER_ERROR:-no reply}" >&2
+    if [[ -n "$WORKER_SESSION_PATH" ]]; then
+      printf '## review: command-code session: %s\n' "$WORKER_SESSION_PATH" >&2
+    fi
   fi
   rm -rf "$review_tmp"
   trap - EXIT

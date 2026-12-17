@@ -68,6 +68,10 @@ if ! GRUNT_WORKER_TMP="$reviewer_tmp" GRUNT_EFFORT=high grunt_try commandcode "$
   rm -rf "$reviewer_tmp"
   trap - EXIT
   printf 'review: %s failed: %s\n' "$reviewer_label" "${WORKER_ERROR:-no reply}" >&2
+  if [[ -n "$WORKER_SESSION_PATH" ]]; then
+    printf 'review: command-code session: %s\n' "$WORKER_SESSION_PATH" >&2
+  fi
+  grunt_log "review-branch" "$base" "$(printf '%s' "$diff" | wc -l | tr -d ' ')" "${#diff}"
   exit 1
 fi
 rm -rf "$reviewer_tmp"

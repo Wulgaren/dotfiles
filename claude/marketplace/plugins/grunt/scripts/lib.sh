@@ -3,9 +3,10 @@
 #
 # grunt_worker <backend> <model> <read|edit> "<prompt>" [session]
 # runs one worker CLI in the current directory. Sets WORKER_TEXT,
-# WORKER_SESSION ("backend:id"), WORKER_BACKEND and token counts, and exits
-# non-zero with a readable reason when the run fails. A "backend:id" session
-# resumes that worker instead of starting one.
+# WORKER_SESSION ("backend:id"), WORKER_SESSION_PATH, WORKER_STATUS,
+# WORKER_BACKEND and token counts, and exits non-zero with a readable reason
+# when the run fails. A "backend:id" session resumes that worker instead of
+# starting one.
 #
 # Backends: commandcode (workers and the whole-task review, through the
 # command-code CLI) and codex (the Playwright UI exerciser). Config vars and
@@ -19,7 +20,7 @@ GRUNT_FALLBACK_MODEL="${GRUNT_FALLBACK_MODEL:-deepseek/deepseek-v4.1-flash}"
 GRUNT_SEARCH_MODEL="${GRUNT_SEARCH_MODEL:-}"
 GRUNT_LOG="${GRUNT_LOG:-$HOME/.claude/grunt.log}"
 GRUNT_MAX_TURNS="${GRUNT_MAX_TURNS:-50}"
-GRUNT_TIMEOUT="${GRUNT_TIMEOUT:-900}"
+GRUNT_TIMEOUT="${GRUNT_TIMEOUT:-1800}"
 
 # What every review prompt asks for (code-write review, review-branch). The
 # test scenarios feed the caller's exercise pass after the last review.
@@ -88,10 +89,26 @@ commandcode_deny_json() {
 WORKER_TEXT=""
 WORKER_ERROR=""
 WORKER_SESSION=""
+WORKER_SESSION_PATH=""
 WORKER_BACKEND=""
+WORKER_STATUS="ok"
 WORKER_IN=0
 WORKER_OUT=0
 WORKER_SECONDS=0
+
+# record_worker_session <backend> <id>
+# Sets WORKER_SESSION and, for Command Code, the transcript path so a failed
+# or slow run can be inspected afterwards.
+record_worker_session() {
+  local backend="$1" id="$2" path=""
+  [[ -n "$id" ]] || return 0
+  WORKER_SESSION="$backend:$id"
+  if [[ "$backend" == commandcode ]]; then
+    path="$(find "$HOME/.commandcode/projects" -maxdepth 2 -name "$id.jsonl" -print -quit 2>/dev/null || true)"
+    if [[ -n "$path" ]]; then WORKER_SESSION_PATH="$path"; fi
+  fi
+  return 0
+}
 
 grunt_fail() {
   printf 'worker failed: %s\n' "$1" >&2
@@ -114,7 +131,7 @@ run_backend() {
       # --trust answers the project-trust prompt and --skip-onboarding keeps a
       # first run from waiting on interactive setup.
       binary=command-code
-      cmd=(command-code -p --output-format json --trust --skip-onboarding --no-skills
+      cmd=(command-code -p --output-format json --verbose --trust --skip-onboarding --no-skills
         --max-turns "$GRUNT_MAX_TURNS")
       [[ -n "$model" ]] && cmd+=(--model "$model")
       [[ -n "${GRUNT_EFFORT:-}" ]] && cmd+=(--effort "$GRUNT_EFFORT")
@@ -201,6 +218,14 @@ run_backend() {
   fi
   [[ -n "$profile" ]] && rm -f "$profile"
 
+  # --verbose prints the resolved session id to stderr at startup, so a run
+  # that times out or fails still leaves a transcript path to inspect.
+  if [[ "$backend" == commandcode ]]; then
+    local session_id
+    session_id="$(awk '/^session: / { print $2; exit }' "$err" 2>/dev/null || true)"
+    record_worker_session "$backend" "$session_id"
+  fi
+
   if [[ -e "$timed_out" ]]; then
     rm -f "$timed_out"
     RUN_ERROR="timed out after ${GRUNT_TIMEOUT}s"
@@ -271,6 +296,9 @@ run_backend() {
   fi
   WORKER_BACKEND="$backend"
   WORKER_SESSION="$backend:$id"
+  if [[ "$backend" == commandcode ]]; then
+    record_worker_session "$backend" "$id"
+  fi
 }
 
 # Like grunt_worker, but returns 1 with WORKER_ERROR set instead of exiting, so
@@ -278,6 +306,15 @@ run_backend() {
 grunt_try() {
   local backend="$1" model="$2" access="$3" prompt="$4" session="${5:-}"
   local raw err started id="" resumed=""
+  WORKER_TEXT=""
+  WORKER_ERROR=""
+  WORKER_SESSION=""
+  WORKER_SESSION_PATH=""
+  WORKER_BACKEND="$backend"
+  WORKER_STATUS="ok"
+  WORKER_IN=0
+  WORKER_OUT=0
+  WORKER_SECONDS=0
   # A caller that must clean up after a killed worker gives grunt_try a
   # directory of its own, since its own rm never runs then.
   if [[ -n "${GRUNT_WORKER_TMP:-}" ]]; then
@@ -303,6 +340,8 @@ grunt_try() {
 
   if ! run_backend "$backend" "$model" "$access" "$id" "$prompt"; then
     WORKER_ERROR="$RUN_ERROR"
+    WORKER_SECONDS=$(($(date +%s) - started))
+    WORKER_STATUS="failed: $WORKER_ERROR"
     rm -f "$raw" "$raw.msg" "$err"
     return 1
   fi
@@ -318,13 +357,18 @@ grunt_worker() {
 
 # grunt_log <mode> <detail> <lines> <bytes>
 # Appends one TSV row; bytes estimate the main-context tokens avoided (bytes/4).
+# The status column holds ok or "failed: <reason>", and session the Command
+# Code transcript path when known.
 grunt_log() {
-  local mode="$1" detail="$2" lines="$3" bytes="$4" avoided
+  local mode="$1" detail="$2" lines="$3" bytes="$4" avoided status session
   avoided="$(awk -v b="$bytes" 'BEGIN { printf "%d", b / 4 }')"
+  status="$(printf '%s' "${WORKER_STATUS:-ok}" | tr '\t\n' '  ')"
+  session="${WORKER_SESSION_PATH:-${WORKER_SESSION:--}}"
   {
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
       "$(date '+%Y-%m-%dT%H:%M:%S')" "$mode" "$detail" \
       "${lines:--}" "${bytes:--}" "$avoided" \
-      "$WORKER_SECONDS" "$WORKER_IN" "$WORKER_OUT" "${WORKER_BACKEND:--}"
+      "$WORKER_SECONDS" "$WORKER_IN" "$WORKER_OUT" "${WORKER_BACKEND:--}" \
+      "$status" "${session:--}"
   } >> "$GRUNT_LOG" 2>/dev/null || true
 }

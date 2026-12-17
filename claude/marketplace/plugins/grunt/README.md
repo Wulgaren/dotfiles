@@ -48,7 +48,7 @@ Set in `~/.claude/settings.json` under `env`:
 | `GRUNT_FALLBACK_MODEL` | `deepseek/deepseek-v4.1-flash` | Playwright model when codex fails, run at high effort |
 | `GRUNT_SEARCH_MODEL` | unset | web-search worker model; unset uses your configured `command-code` model, run at high effort |
 | `GRUNT_MAX_TURNS` | `50` | Cap on `command-code` conversation turns per worker run; hitting it fails the run |
-| `GRUNT_TIMEOUT` | `900` | Seconds before a worker run is killed; `0` disables the watchdog |
+| `GRUNT_TIMEOUT` | `1800` | Seconds before a worker run is killed; `0` disables the watchdog |
 | `GRUNT_SANDBOX` | `1` | macOS OS sandbox fencing worker writes to the worktree |
 | `GRUNT_OFF` | unset | `1` in the environment disables the read guard; prefixing a command with `GRUNT_OFF=1` skips the cap for that call |
 | `GRUNT_LOG` | `~/.claude/grunt.log` | Usage log |
@@ -75,10 +75,12 @@ Neither mode is a read fence: a worker reads whatever you can read.
 TSV, one row per delegation or block:
 
 ```
-timestamp  mode  detail  lines  bytes  tokens_avoided  seconds  worker_in  worker_out  backend
+timestamp  mode  detail  lines  bytes  tokens_avoided  seconds  worker_in  worker_out  backend  status  session
 ```
 
 `tokens_avoided` is `bytes / 4`, a rough stand-in for what the main model would have read.
+
+`status` is `ok` for a completed worker run or `failed: <reason>` when it failed or timed out, so failures are logged alongside successes. `session` is the Command Code transcript path when the run resolved a session (kept after a failure or timeout for inspection), otherwise `backend:id` or `-`.
 
 Guard rows stop after `detail`: `blocked-bulk` and `blocked-generated` from the whole-file rule, `blocked-range` from a wide line range, `blocked-budget` from the session budget, `capped-read` and `capped-output` from the cap. Both cap modes leave `lines`, `bytes` and `tokens_avoided` empty, because the cap keeps the output instead of estimating it.
 
