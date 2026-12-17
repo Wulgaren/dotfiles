@@ -1,0 +1,5 @@
+id = "session-title"
+name = "Session title"
+version = "0.1.0"
+contract = "2.0"
+description = "Shows the session title in the terminal title without the OC prefix"

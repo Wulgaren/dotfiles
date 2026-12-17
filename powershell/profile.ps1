@@ -109,20 +109,21 @@ if (Get-Command rg -ErrorAction SilentlyContinue) {
 # Mirrors .zshrc: cmd/cmdc start on Command Code's DeepSeek V4.1 Flash, claude
 # on Claude Agent's Opus 5.5, and opus on Anthropic's Opus 5.5 (API key).
 # Full-screen opencode has no --model flag, so create the session on the shared
-# service with the model and attach the TUI to that session.
+# service with the model and attach the native TUI to that session.
 function global:__opencode-with-model {
     param([string]$Selector)
     $provider, $model = $Selector -split '/', 2
+    $exe = Join-Path $HOME 'Coding\opencode-native.exe'
     $body = @{
         model    = @{ providerID = $provider; id = $model }
         location = @{ directory = (Get-Location).Path }
     } | ConvertTo-Json -Compress
-    $session = (& opencode api POST /api/session -d $body.Replace('"', '\"') | ConvertFrom-Json).data.id
+    $session = (& $exe api POST /api/session -d $body.Replace('"', '\"') | ConvertFrom-Json).data.id
     if (-not $session) {
         Write-Error 'opencode: could not create session'
         return
     }
-    & opencode --session $session @args
+    & $exe --session $session @args
 }
 function global:__opencode-deepseek {
     __opencode-with-model 'commandcode/deepseek/deepseek-v4.1-flash' @args

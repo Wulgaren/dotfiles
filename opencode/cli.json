@@ -22,6 +22,9 @@
   "experimental": {
     "compaction_fold": true
   },
+  "terminal": {
+    "title": false
+  },
   "plugins": [
       "opencode-session-usage",
       "./plugins/ai-usage"
