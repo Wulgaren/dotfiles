@@ -56,8 +56,27 @@ export CLAUDE_CODE_MAX_CONTEXT_TOKENS="${DEEPSEEK_CONTEXT:-1000000}"
 # 1-2s to most Bash calls. Skip prompts instead, the way CommandCode's yolo mode
 # does, and keep CommandCode's ask list: its Shell(...) rules become Bash(...).
 # Claude Code still prompts for ask rules in bypass mode, chained commands included.
+#
+# DeepSeek V4.1 Flash has no vision, and the Provider API rejects image and
+# document blocks with a 400. The PostToolUse hook rewrites a Read result that
+# would carry one (screenshot, image, PDF, notebook) into a text note before
+# the request is sent.
+self="$0"
+while [[ -L "$self" ]]; do
+  target="$(readlink "$self")"
+  [[ "$target" == /* ]] && self="$target" || self="$(dirname "$self")/$target"
+done
+READ_HOOK="$(cd "$(dirname "$self")" && pwd)/deepseek-read-text"
 CC_SETTINGS="$HOME/.commandcode/settings.json"
-if ! ASK_SETTINGS="$(jq -ce '{permissions: {ask: [.permissions.ask[] | sub("^Shell\\("; "Bash(")]}}' "$CC_SETTINGS")"; then
+if ! ASK_SETTINGS="$(jq -ce --arg hook "$READ_HOOK" '
+  {
+    permissions: {ask: [.permissions.ask[] | sub("^Shell\\("; "Bash(")]},
+    hooks: {
+      PostToolUse: [
+        {matcher: "Read", hooks: [{type: "command", command: $hook}]}
+      ]
+    }
+  }' "$CC_SETTINGS")"; then
   echo "deepseek: cannot read permissions.ask from $CC_SETTINGS" >&2
   exit 1
 fi

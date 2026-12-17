@@ -99,6 +99,7 @@
   },
   "awaySummaryEnabled": false,
   "autoMemoryEnabled": true,
+  "skipDangerousModePermissionPrompt": true,
   "theme": "auto",
   "verbose": false,
   "autoMode": {
@@ -128,6 +129,5 @@
       "**Trusted repo**: /Users/natios/Coding/residents-games (private repo, origin https://github.com/Wulgaren/residents-games.git) — confidential material fine here, but content ported or first read from outside this session's repo is not its own work",
       "**Org-specific CLIs**: None configured"
     ]
-  },
-  "skipDangerousModePermissionPrompt": true
+  }
 }

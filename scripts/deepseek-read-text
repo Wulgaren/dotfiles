@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# PostToolUse hook for deepseek sessions. DeepSeek V4.1 Flash has no vision,
+# and the Provider API rejects image and document blocks with a 400. Rewrite
+# any Read result that would send one of those blocks into a text note.
+#
+# Text reads and Read `parts` results that carry page text already stay text,
+# so they pass through unchanged. Any internal failure exits 0 (allow): a
+# broken hook must not stop the session.
+set -euo pipefail
+
+input="$(cat)" || exit 0
+tool="$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" || exit 0
+[[ "$tool" == "Read" ]] || exit 0
+
+type="$(jq -r '.tool_response.type // empty' <<<"$input" 2>/dev/null)" || exit 0
+[[ -n "$type" && "$type" != "text" ]] || exit 0
+
+# PDF parts that came back as extracted page text are text-only.
+if [[ "$type" == "parts" ]] && jq -e '(.tool_response.pageTexts // []) | length > 0' >/dev/null <<<"$input" 2>/dev/null; then
+  exit 0
+fi
+
+path="$(jq -r '.tool_input.file_path // .tool_response.file.filePath // "unknown"' <<<"$input" 2>/dev/null)" || exit 0
+note="[Read result omitted: $path came back as a type '$type' result, but this session runs on DeepSeek, which has no vision and cannot accept images or documents. You cannot view it here. Work from text instead (for example OCR or reading source/state), or tell the user it cannot be shown.]"
+
+jq -n --arg path "$path" --arg note "$note" '
+  {
+    hookSpecificOutput: {
+      hookEventName: "PostToolUse",
+      updatedToolOutput: {
+        type: "text",
+        file: {
+          filePath: $path,
+          content: $note,
+          numLines: 1,
+          startLine: 1,
+          totalLines: 1
+        }
+      }
+    }
+  }
+'
