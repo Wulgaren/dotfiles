@@ -16,11 +16,12 @@
     "verbosity": "low"
   },
   "prompt": {
-    "image_preview": false
+    "image_preview": true
   },
   "highlights": true,
   "plugins": [
-      "opencode-session-usage"
+      "opencode-session-usage",
+      "./plugins/ai-usage"
   ],
   "tabs": {
     "mode": "off",

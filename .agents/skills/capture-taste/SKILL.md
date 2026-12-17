@@ -1,11 +1,11 @@
 ---
 name: capture-taste
-description: Claude Code only. Turn a user correction into a taste rule in Command Code's taste.md. Use when the user corrects your approach or output, edits or reverts what you wrote, or states a standing preference ("always", "from now on").
+description: Turn a user correction into a taste rule in Command Code's taste.md. Use when the user corrects your approach or output, edits or reverts what you wrote, or states a standing preference ("always", "from now on").
 ---
 
 # Capture taste
 
-Taste is the user's standing preferences, kept as rules in Command Code's taste files. A SessionStart hook in `claude/settings.json` loads every taste file into each Claude Code session, and Command Code learns into the same files, so both agents grow one shared set of rules. Taste is the home for preferences: write the rule here, not in a feedback memory.
+Taste is the user's standing preferences, kept as rules in Command Code's taste files. Command Code and the OpenCode taste plugin load every taste file into each session, and CLAUDE.md/AGENTS.md point Claude at the same files, so all agents grow one shared set of rules. Taste is the home for preferences: write the rule here, not in a feedback memory.
 
 ## Files
 
