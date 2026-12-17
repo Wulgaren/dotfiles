@@ -231,8 +231,23 @@ alias dp='dphoto'
 alias chat='/Users/natios/Coding/test/ollama-chat/run.sh'
 # alias cmd='deepseek'
 # alias cmdc='deepseek'
-alias cmd='~/Coding/opencode-native mini --model commandcode/deepseek/deepseek-v4.1-flash'
-alias cmdc='~/Coding/opencode-native mini --model commandcode/deepseek/deepseek-v4.1-flash'
-alias claude='~/Coding/opencode-native mini --model claude-agent/opus'
-alias opus='~/Coding/opencode-native mini --model anthropic/claude-opus-5-5'
+# Full-screen opencode has no --model flag, so create the session on the shared
+# service with the alias's model and attach the TUI to that session.
+__opencode_with_model() {
+  local provider="${1%%/*}" id="${1#*/}" session
+  shift
+  session=$("$HOME/Coding/opencode-native" api POST /api/session \
+    -d "$(jq -nc --arg p "$provider" --arg m "$id" --arg d "$PWD" \
+      '{model:{providerID:$p,id:$m},location:{directory:$d}}')" |
+    jq -r '.data.id // empty')
+  if [[ -z "$session" ]]; then
+    print -u2 'opencode: could not create session'
+    return 1
+  fi
+  "$HOME/Coding/opencode-native" --session "$session" "$@"
+}
+cmd() { __opencode_with_model commandcode/deepseek/deepseek-v4.1-flash "$@"; }
+cmdc() { __opencode_with_model commandcode/deepseek/deepseek-v4.1-flash "$@"; }
+claude() { __opencode_with_model claude-agent/opus "$@"; }
+opus() { __opencode_with_model anthropic/claude-opus-5-5 "$@"; }
 alias oc='~/Coding/opencode-native'

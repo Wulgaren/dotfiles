@@ -108,16 +108,30 @@ if (Get-Command rg -ErrorAction SilentlyContinue) {
 # --- opencode model aliases -------------------------------------------------
 # Mirrors .zshrc: cmd/cmdc start on Command Code's DeepSeek V4.1 Flash, claude
 # on Claude Agent's Opus 5.5, and opus on Anthropic's Opus 5.5 (API key).
-# `opencode mini` is the interactive interface that takes --model; the
-# full-screen TUI has no model flag.
+# Full-screen opencode has no --model flag, so create the session on the shared
+# service with the model and attach the TUI to that session.
+function global:__opencode-with-model {
+    param([string]$Selector)
+    $provider, $model = $Selector -split '/', 2
+    $body = @{
+        model    = @{ providerID = $provider; id = $model }
+        location = @{ directory = (Get-Location).Path }
+    } | ConvertTo-Json -Compress
+    $session = (& opencode api POST /api/session -d $body.Replace('"', '\"') | ConvertFrom-Json).data.id
+    if (-not $session) {
+        Write-Error 'opencode: could not create session'
+        return
+    }
+    & opencode --session $session @args
+}
 function global:__opencode-deepseek {
-    & opencode mini --model 'commandcode/deepseek/deepseek-v4.1-flash' @args
+    __opencode-with-model 'commandcode/deepseek/deepseek-v4.1-flash' @args
 }
 function global:__opencode-claude {
-    & opencode mini --model 'claude-agent/opus' @args
+    __opencode-with-model 'claude-agent/opus' @args
 }
 function global:__opencode-opus {
-    & opencode mini --model 'anthropic/claude-opus-5-5' @args
+    __opencode-with-model 'anthropic/claude-opus-5-5' @args
 }
 Set-Alias cmd    __opencode-deepseek
 Set-Alias cmdc   __opencode-deepseek
