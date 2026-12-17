@@ -18,6 +18,8 @@ GRUNT_UI_MODEL="${GRUNT_UI_MODEL:-gpt-6.2-sol}"
 GRUNT_FALLBACK_MODEL="${GRUNT_FALLBACK_MODEL:-deepseek/deepseek-v4.1-flash}"
 GRUNT_SEARCH_MODEL="${GRUNT_SEARCH_MODEL:-}"
 GRUNT_LOG="${GRUNT_LOG:-$HOME/.claude/grunt.log}"
+GRUNT_MAX_TURNS="${GRUNT_MAX_TURNS:-50}"
+GRUNT_TIMEOUT="${GRUNT_TIMEOUT:-900}"
 
 # What every review prompt asks for (code-write review, review-branch). The
 # test scenarios feed the caller's exercise pass after the last review.
@@ -112,7 +114,8 @@ run_backend() {
       # --trust answers the project-trust prompt and --skip-onboarding keeps a
       # first run from waiting on interactive setup.
       binary=command-code
-      cmd=(command-code -p --output-format json --trust --skip-onboarding --no-skills)
+      cmd=(command-code -p --output-format json --trust --skip-onboarding --no-skills
+        --max-turns "$GRUNT_MAX_TURNS")
       [[ -n "$model" ]] && cmd+=(--model "$model")
       [[ -n "${GRUNT_EFFORT:-}" ]] && cmd+=(--effort "$GRUNT_EFFORT")
       if [[ "$access" == edit ]]; then
@@ -163,14 +166,52 @@ run_backend() {
     return 1
   fi
 
+  if [[ ! "$GRUNT_TIMEOUT" =~ ^[0-9]+$ ]]; then
+    RUN_ERROR="GRUNT_TIMEOUT must be a number of seconds, got: $GRUNT_TIMEOUT"
+    return 1
+  fi
+
   # The workers load the project's own instruction files, so the guard stays off
   # for them: GRUNT_OFF=1 lets a worker read whole files. GRUNT_WORKER=1 marks
   # the run as a worker, so hooks that belong to the planner stand down.
-  GRUNT_OFF=1 GRUNT_WORKER=1 "${cmd[@]}" <<<"$input" >"$raw" 2>"$err" || status=$?
+  #
+  # A watchdog kills the run after GRUNT_TIMEOUT seconds (0 disables it), so a
+  # stalled model call cannot hold a caller forever.
+  local timed_out="$err.timedout"
+  rm -f "$timed_out"
+  if (( GRUNT_TIMEOUT > 0 )); then
+    GRUNT_OFF=1 GRUNT_WORKER=1 "${cmd[@]}" <<<"$input" >"$raw" 2>"$err" &
+    local pid=$! watchdog
+    (
+      sleep "$GRUNT_TIMEOUT" &
+      local sleeper=$!
+      trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
+      wait "$sleeper" || exit 0
+      : >"$timed_out"
+      kill -TERM "$pid" 2>/dev/null || exit 0
+      sleep 2
+      kill -KILL "$pid" 2>/dev/null || true
+    ) &
+    watchdog=$!
+    wait "$pid" || status=$?
+    kill -TERM "$watchdog" 2>/dev/null || true
+    wait "$watchdog" 2>/dev/null || true
+  else
+    GRUNT_OFF=1 GRUNT_WORKER=1 "${cmd[@]}" <<<"$input" >"$raw" 2>"$err" || status=$?
+  fi
   [[ -n "$profile" ]] && rm -f "$profile"
 
+  if [[ -e "$timed_out" ]]; then
+    rm -f "$timed_out"
+    RUN_ERROR="timed out after ${GRUNT_TIMEOUT}s"
+    return 1
+  fi
   if (( status != 0 )); then
-    RUN_ERROR="exit $status. $(tail -3 "$err" | tr '\n' ' ')"
+    if [[ "$backend" == commandcode && "$status" == 8 ]]; then
+      RUN_ERROR="hit the ${GRUNT_MAX_TURNS}-turn cap"
+    else
+      RUN_ERROR="exit $status. $(tail -3 "$err" | tr '\n' ' ')"
+    fi
     return 1
   fi
   if [[ "$backend" != codex ]] && ! jq -e . >/dev/null 2>&1 <"$raw"; then

@@ -24,6 +24,8 @@ cat >"$bin/command-code" <<'EOF'
 #!/usr/bin/env bash
 cat >"$STUB_DIR/cc.prompt"
 printf '%s\n' "$*" >"$STUB_DIR/cc.args"
+if [[ -n "${CC_EXIT:-}" ]]; then exit "$CC_EXIT"; fi
+if [[ -n "${CC_HANG:-}" ]]; then exec sleep 60; fi
 jq -nc --arg t "${CC_REPLY:-}" '{type:"result",subtype:"success",finalText:$t,usage:{inputTokens:1,outputTokens:1}}'
 EOF
 chmod +x "$bin/command-code"
@@ -48,7 +50,23 @@ elif ! grep -q "Test scenarios" "$STUB_DIR/cc.prompt"; then bad "command-code cl
 elif ! grep -q "test: <" "$STUB_DIR/cc.prompt"; then bad "command-code clean" "review prompt does not ask which scenarios become repo tests"
 elif [[ "$(<"$STUB_DIR/cc.args")" != *--effort* || "$(<"$STUB_DIR/cc.args")" != *high* ]]; then bad "command-code clean" "command-code ran without --effort high: $(<"$STUB_DIR/cc.args")"
 elif [[ "$(<"$STUB_DIR/cc.args")" != *deepseek* ]]; then bad "command-code clean" "command-code ran without a deepseek model: $(<"$STUB_DIR/cc.args")"
+elif [[ "$(<"$STUB_DIR/cc.args")" != *"--max-turns 50"* ]]; then bad "command-code clean" "command-code ran without a turn cap: $(<"$STUB_DIR/cc.args")"
 else ok "command-code clean"; fi
+
+export CC_REPLY=$'fine\nVERDICT: clean' GRUNT_MAX_TURNS=7; run; unset GRUNT_MAX_TURNS
+if (( rc != 0 )); then bad "custom turn cap" "exit $rc: $err"
+elif [[ "$(<"$STUB_DIR/cc.args")" != *"--max-turns 7"* ]]; then bad "custom turn cap" "args: $(<"$STUB_DIR/cc.args")"
+else ok "custom turn cap"; fi
+
+export CC_EXIT=8; run; unset CC_EXIT
+if (( rc != 1 )); then bad "turn cap hit" "want exit 1, got $rc"
+elif [[ "$err" != *"turn cap"* ]]; then bad "turn cap hit" "stderr: $err"
+else ok "turn cap hit"; fi
+
+export CC_HANG=1 GRUNT_TIMEOUT=1; run; unset CC_HANG GRUNT_TIMEOUT
+if (( rc != 1 )); then bad "timeout" "want exit 1, got $rc"
+elif [[ "$err" != *"timed out"* ]]; then bad "timeout" "stderr: $err"
+else ok "timeout"; fi
 
 CC_REPLY=$'a bug\nVERDICT: changes-needed'; run
 if (( rc != 1 )); then bad "command-code changes-needed" "want exit 1, got $rc"; else ok "command-code changes-needed"; fi

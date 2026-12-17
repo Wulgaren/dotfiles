@@ -47,6 +47,8 @@ Set in `~/.claude/settings.json` under `env`:
 | `GRUNT_UI_MODEL` | `gpt-6.2-sol` | Playwright exerciser model (codex) |
 | `GRUNT_FALLBACK_MODEL` | `deepseek/deepseek-v4.1-flash` | Playwright model when codex fails, run at high effort |
 | `GRUNT_SEARCH_MODEL` | unset | web-search worker model; unset uses your configured `command-code` model, run at high effort |
+| `GRUNT_MAX_TURNS` | `50` | Cap on `command-code` conversation turns per worker run; hitting it fails the run |
+| `GRUNT_TIMEOUT` | `900` | Seconds before a worker run is killed; `0` disables the watchdog |
 | `GRUNT_SANDBOX` | `1` | macOS OS sandbox fencing worker writes to the worktree |
 | `GRUNT_OFF` | unset | `1` in the environment disables the read guard; prefixing a command with `GRUNT_OFF=1` skips the cap for that call |
 | `GRUNT_LOG` | `~/.claude/grunt.log` | Usage log |
