@@ -236,7 +236,7 @@ alias chat='/Users/natios/Coding/test/ollama-chat/run.sh'
 __opencode_with_model() {
   local provider="${1%%/*}" id="${1#*/}" session
   shift
-  session=$("$HOME/Coding/opencode-native" api POST /api/session \
+  session=$("$HOME/Coding/opencode/packages/cli-rs/target/release/opencode-native" api POST /api/session \
     -d "$(jq -nc --arg p "$provider" --arg m "$id" --arg d "$PWD" \
       '{model:{providerID:$p,id:$m},location:{directory:$d}}')" |
     jq -r '.data.id // empty')
@@ -244,10 +244,10 @@ __opencode_with_model() {
     print -u2 'opencode: could not create session'
     return 1
   fi
-  "$HOME/Coding/opencode-native" --session "$session" "$@"
+  "$HOME/Coding/opencode/packages/cli-rs/target/release/opencode-native" --session "$session" "$@"
 }
 cmd() { __opencode_with_model commandcode/deepseek/deepseek-v4.1-flash "$@"; }
 cmdc() { __opencode_with_model commandcode/deepseek/deepseek-v4.1-flash "$@"; }
 claude() { __opencode_with_model claude-agent/opus "$@"; }
 opus() { __opencode_with_model anthropic/claude-opus-5-5 "$@"; }
-alias oc='~/Coding/opencode-native'
+alias oc='~/Coding/opencode/packages/cli-rs/target/release/opencode-native'
