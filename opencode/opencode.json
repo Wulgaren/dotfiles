@@ -75,6 +75,26 @@
   "experimental": {
     "todo": true
   },
+  "identities": {
+    "codex": {
+      "type": "command",
+      "name": "Codex CLI",
+      "command": ["{env:HOME}/.local/bin/codex-auth-token"]
+    }
+  },
+  "providers": {
+    "openai": {
+      "identity": "codex",
+      "settings": {
+        "baseURL": "https://chatgpt.com/backend-api/codex",
+        "transport": "http",
+        "encoding": "zstd"
+      },
+      "headers": {
+        "originator": "opencode"
+      }
+    }
+  },
   "plugins": [
   ]
 }

@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+# Token source for OpenCode's Codex identity. It refreshes through Codex's own
+# app server, so ~/.codex/auth.json stays the one login shared with Codex CLI.
+# Prints {"token": ..., "expires_at": <unix seconds>} for OpenCode to cache.
+import base64
+import json
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
+
+CODEX_HOME = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+AUTH_PATH = os.path.join(CODEX_HOME, "auth.json")
+TIMEOUT_SECONDS = 30
+
+
+def fail(message):
+    print(f"codex-auth-token: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def read_auth():
+    if not os.path.isfile(AUTH_PATH):
+        fail(f"no Codex login at {AUTH_PATH}; run `codex login` first")
+    try:
+        with open(AUTH_PATH) as handle:
+            return json.load(handle)
+    except (OSError, json.JSONDecodeError) as error:
+        fail(f"cannot read {AUTH_PATH}: {error}")
+
+
+def refresh_login():
+    codex = os.environ.get("CODEX_BIN", "codex")
+    try:
+        proc = subprocess.Popen(
+            [codex, "app-server"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            bufsize=1,
+        )
+    except OSError as error:
+        fail(f"cannot start `{codex} app-server`: {error}")
+
+    lines = queue.Queue()
+
+    def read_lines():
+        for line in proc.stdout:
+            lines.put(line)
+        lines.put(None)
+
+    threading.Thread(target=read_lines, daemon=True).start()
+    try:
+        requests = [
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "clientInfo": {
+                        "name": "opencode",
+                        "title": "OpenCode",
+                        "version": "0.0.0",
+                    }
+                },
+            },
+            {"jsonrpc": "2.0", "method": "initialized"},
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "account/read",
+                "params": {"refreshToken": True},
+            },
+        ]
+        for request in requests:
+            proc.stdin.write(json.dumps(request) + "\n")
+        proc.stdin.flush()
+
+        deadline = time.monotonic() + TIMEOUT_SECONDS
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                fail("timed out refreshing the Codex login")
+            try:
+                line = lines.get(timeout=remaining)
+            except queue.Empty:
+                continue
+            if line is None:
+                fail("`codex app-server` exited before refreshing the login")
+            try:
+                reply = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if reply.get("id") != 2:
+                continue
+            if "error" in reply:
+                fail(f"Codex login refresh failed: {reply['error']}")
+            return
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def token_expiry(token):
+    try:
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload))
+        expiry = claims["exp"]
+    except (IndexError, ValueError, KeyError, json.JSONDecodeError) as error:
+        fail(f"Codex access token has no readable expiry: {error}")
+    if not isinstance(expiry, int):
+        fail("Codex access token expiry is not an integer")
+    return expiry
+
+
+def main():
+    auth = read_auth()
+    if auth.get("auth_mode") != "chatgpt":
+        fail("Codex is not signed in with ChatGPT; run `codex login` first")
+    refresh_login()
+    auth = read_auth()
+    token = (auth.get("tokens") or {}).get("access_token")
+    if not isinstance(token, str) or not token:
+        fail("Codex login has no access token; run `codex login` first")
+    expiry = token_expiry(token)
+    if expiry <= time.time():
+        fail("Codex login is still expired after refresh; run `codex login`")
+    print(json.dumps({"token": token, "expires_at": expiry}))
+
+
+if __name__ == "__main__":
+    main()
