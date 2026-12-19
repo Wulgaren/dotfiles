@@ -13,7 +13,7 @@ import {
   type UsageSection,
 } from "./format.ts"
 
-const REFRESH_MS = 60_000
+const REFRESH_MS = 180_000
 const TIMEOUT_MS = 60_000
 
 const SCRIPT = process.env.AI_USAGE_SCRIPT ?? join(homedir(), "Coding", "ai-usage", "ai-usage")
