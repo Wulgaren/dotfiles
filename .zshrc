@@ -250,4 +250,5 @@ cmd() { __opencode_with_model commandcode/deepseek/deepseek-v4.1-flash "$@"; }
 cmdc() { __opencode_with_model commandcode/deepseek/deepseek-v4.1-flash "$@"; }
 claude() { __opencode_with_model claude-agent/opus "$@"; }
 opus() { __opencode_with_model anthropic/claude-opus-5-5 "$@"; }
+haiku() { __opencode_with_model claude-agent/haiku "$@"; }
 alias oc='~/Coding/opencode/packages/cli-rs/target/release/opencode-native'

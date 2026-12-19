@@ -68,7 +68,8 @@ function global:__Have { param($p) return (Test-Path -LiteralPath $p) }
 
 function global:coding { Set-Location -LiteralPath $env:CODING }
 function global:repo   { Set-Location -LiteralPath $env:REPOS }
-function global:researcher { Set-Location -LiteralPath (Join-Path $env:CODING 'researcher'); cmdc @args }
+# Haiku on Claude Agent for now; see the haiku alias under opencode.
+function global:researcher { Set-Location -LiteralPath (Join-Path $env:CODING 'researcher'); haiku @args }
 
 # Same as music-catchifier.sh: the launcher with no arguments, the CLI with them.
 # Runs from the project folder and returns you to where you were.
@@ -105,39 +106,31 @@ if (Get-Command rg -ErrorAction SilentlyContinue) {
     function global:grep { rg -i @args }
 }
 
-# --- opencode model aliases -------------------------------------------------
-# Mirrors .zshrc: cmd/cmdc start on Command Code's DeepSeek V4.1 Flash, claude
-# on Claude Agent's Opus 5.5, and opus on Anthropic's Opus 5.5 (API key).
-# Full-screen opencode has no --model flag, so create the session on the shared
-# service with the model and attach the native TUI to that session.
+# --- opencode ---------------------------------------------------------------
+# `opencode` is the normal CLI. Its model picker does not list Claude Agent
+# models, so the aliases below create the session on the shared service with
+# the model set, then attach the TUI to that session.
 function global:__opencode-with-model {
     param([string]$Selector)
     $provider, $model = $Selector -split '/', 2
-    $exe = Join-Path $HOME 'Coding\opencode-native.exe'
+    # Forward slashes: backslashes would need JSON escaping on top of the shell's.
+    $dir = (Get-Location).ProviderPath -replace '\\', '/'
     $body = @{
         model    = @{ providerID = $provider; id = $model }
-        location = @{ directory = (Get-Location).Path }
+        location = @{ directory = $dir }
     } | ConvertTo-Json -Compress
-    $session = (& $exe api POST /api/session -d $body.Replace('"', '\"') | ConvertFrom-Json).data.id
+    $session = (opencode api POST /api/session -d $body.Replace('"', '\"') | ConvertFrom-Json).data.id
     if (-not $session) {
         Write-Error 'opencode: could not create session'
         return
     }
-    & $exe --session $session @args
+    opencode --session $session @args
 }
-function global:__opencode-deepseek {
-    __opencode-with-model 'commandcode/deepseek/deepseek-v4.1-flash' @args
-}
-function global:__opencode-claude {
-    __opencode-with-model 'claude-agent/opus' @args
-}
-function global:__opencode-opus {
-    __opencode-with-model 'anthropic/claude-opus-5-5' @args
-}
-Set-Alias cmd    __opencode-deepseek
-Set-Alias cmdc   __opencode-deepseek
-Set-Alias claude __opencode-claude
-Set-Alias opus   __opencode-opus
+function global:cmd    { __opencode-with-model 'commandcode/deepseek/deepseek-v4.1-flash' @args }
+function global:cmdc   { __opencode-with-model 'commandcode/deepseek/deepseek-v4.1-flash' @args }
+function global:claude { __opencode-with-model 'claude-agent/opus' @args }
+function global:opus   { __opencode-with-model 'anthropic/claude-opus-5-5' @args }
+function global:haiku  { __opencode-with-model 'claude-agent/haiku' @args }
 
 # --- bash means Git Bash ----------------------------------------------------
 # C:\Windows\System32\bash.exe launches WSL, which this PC does not use. The
