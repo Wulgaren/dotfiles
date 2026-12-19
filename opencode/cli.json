@@ -23,7 +23,7 @@
     "compaction_fold": true
   },
   "terminal": {
-    "title": false
+    "title": true
   },
   "plugins": [
       "opencode-session-usage",
