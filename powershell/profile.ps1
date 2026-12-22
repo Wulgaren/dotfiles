@@ -113,10 +113,11 @@ if (Get-Command rg -ErrorAction SilentlyContinue) {
 # An optional first argument sets the thinking level: `opus high`, `cmd max`.
 # The last level wins, so it overrides an alias's own default.
 function global:__opencode-with-model {
-    param([string]$Selector)
+    # No param block: `-s` (opencode's --session) would bind as -Selector.
+    $Selector = $args[0]
     $provider, $id = $Selector -split '/', 2
     $model = @{ providerID = $provider; id = $id }
-    $rest = @($args)
+    $rest = @($args | Select-Object -Skip 1)
     while ($rest.Count -and $rest[0] -in 'low', 'medium', 'high', 'xhigh', 'max') {
         $model.variant = $rest[0]
         $rest = @($rest | Select-Object -Skip 1)
