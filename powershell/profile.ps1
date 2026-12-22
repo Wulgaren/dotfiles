@@ -110,13 +110,21 @@ if (Get-Command rg -ErrorAction SilentlyContinue) {
 # `opencode` is the normal CLI. Its model picker does not list Claude Agent
 # models, so the aliases below create the session on the shared service with
 # the model set, then attach the TUI to that session.
+# An optional first argument sets the thinking level: `opus high`, `cmd max`.
+# The last level wins, so it overrides an alias's own default.
 function global:__opencode-with-model {
     param([string]$Selector)
-    $provider, $model = $Selector -split '/', 2
+    $provider, $id = $Selector -split '/', 2
+    $model = @{ providerID = $provider; id = $id }
+    $rest = @($args)
+    while ($rest.Count -and $rest[0] -in 'low', 'medium', 'high', 'xhigh', 'max') {
+        $model.variant = $rest[0]
+        $rest = @($rest | Select-Object -Skip 1)
+    }
     # Forward slashes: backslashes would need JSON escaping on top of the shell's.
     $dir = (Get-Location).ProviderPath -replace '\\', '/'
     $body = @{
-        model    = @{ providerID = $provider; id = $model }
+        model    = $model
         location = @{ directory = $dir }
     } | ConvertTo-Json -Compress
     $session = (opencode api POST /api/session -d $body.Replace('"', '\"') | ConvertFrom-Json).data.id
@@ -124,12 +132,12 @@ function global:__opencode-with-model {
         Write-Error 'opencode: could not create session'
         return
     }
-    opencode --session $session @args
+    opencode --session $session @rest
 }
 function global:cmd    { __opencode-with-model 'commandcode/deepseek/deepseek-v4.1-flash' @args }
 function global:cmdc   { __opencode-with-model 'commandcode/deepseek/deepseek-v4.1-flash' @args }
-function global:claude { __opencode-with-model 'claude-agent/opus' @args }
-function global:opus   { __opencode-with-model 'anthropic/claude-opus-5-5' @args }
+function global:claude { __opencode-with-model 'claude-agent/opus' medium @args }
+function global:opus   { __opencode-with-model 'anthropic/claude-opus-5-6' medium @args }
 function global:haiku  { __opencode-with-model 'claude-agent/haiku' @args }
 
 # --- bash means Git Bash ----------------------------------------------------

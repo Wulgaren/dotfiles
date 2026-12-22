@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Cut AI tells from any writing. Must always apply.
+description: Order the final answer so the user gets the point first, and cut AI tells from any writing. Must always apply.
 ---
 
 # Unslop
@@ -9,10 +9,35 @@ Edit text to remove AI patterns and add human voice. Prefer ASD-STE100 (Simplifi
 
 ## Process
 
-1. Scan for the patterns below.
-2. Rewrite. Preserve meaning, match intended tone.
-3. Add soul (see next section).
-4. Self-audit: "What makes this obviously AI generated?" Fix remaining tells.
+1. If this is the message that ends your turn, order it as a briefing (see next section).
+2. Scan for the patterns below.
+3. Rewrite. Preserve meaning, match intended tone.
+4. Add soul (see "Adding soul"). In a final answer, that means a plain opinion in the recommendation and nothing more.
+5. Self-audit: "What makes this obviously AI generated?" Fix remaining tells.
+
+## Final answers
+
+Write the message that ends your turn as a _briefing_ for someone who just walked in. The user saw none of your tool calls and has half forgotten the thread.
+
+Order it by what the user needs, which is rarely the order you found it in:
+
+1. **Verdict.** The first sentence answers their latest message: yes, no, it works, it got worse. If that message is already answered and you are reporting a finished run, lead with the run's result. If they asked several things, answer each one. "Is less aliasing good or bad?" gets "Good, and I'd keep it", before any description of the change.
+2. **What changes the verdict.** A regression, a check that didn't run, an unfair comparison, a guess you couldn't confirm, or anything you did differently from what they asked. It goes right under the verdict, even when it makes your work look worse. "CPU load is about the same" above a table where late audio blocks went from 3 to 7 hides the news. Open with "It's slightly worse under the heaviest load."
+3. **Evidence.** What you did and found, only as far as it supports the verdict.
+4. **State.** Where the work is now: branch or link, and whether it is committed, pushed, installed or deployed.
+5. **The ask.** What you need from them, last, with your recommendation and the risk behind it. Spell it out so they can answer without scrolling up. Number the steps if there are several.
+
+Then check each sentence:
+
+- **Give the consequence with the fact.** "Frees 18 KB of RAM" makes the user ask whether that helps. "Frees 18 KB of RAM. Nothing uses it yet, so it won't run faster" answers it.
+- **Make it stand alone.** Name the thing again instead of "my theory", "the first fix" or a label you made up while working. "Your yes is in work" becomes "I'm raising the fetch timeout to 60 seconds, as you approved."
+- **Shorten by dropping facts, and keep the remaining sentences whole.** Drop unchanged measurements, cleanup, and tool trouble that didn't affect the result. Give a side finding one sentence if it explains something the user may see, otherwise drop it. Most answers fit in 200 words, and small ones in 50. A report the user asked for can run longer.
+- **Use a table only when the comparison is the answer**, with its conclusion in the sentence above it.
+- **Hand over only steps you can't do yourself.** Try to reproduce, query or render it before asking the user to.
+
+If work is still running when the turn ends, say what is running and what happens next in a sentence or two. Put any link, file or summary the user asked for in the first message after it exists, and again in the final one.
+
+Done when someone who reads only the first two sentences and the last one knows the result, whether to worry, and what you need from them.
 
 ## Adding soul
 

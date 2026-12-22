@@ -37,7 +37,7 @@ I focus on building complex things as simple as possible. I love to find ways to
 - **Comments.** Describe how a function, class, or type is used, above its definition. Skip line-by-line narration. When behavior changes, update or remove the comment in the same edit.
 - **YAGNI.** Prefer the smallest model that makes the correct behavior unsurprising. When tempted to add abstractions, layers, or speculative machinery, follow the laziness and subtract-before-you-add skills.
 - **Always-apply skills.** Load the skill with the `skill` tool, do not just recall the rule.
-  - `unslop` on the final answer you hand the user: one checklist pass before your last message of the turn. Intermediate updates, progress notes and tool-adjacent prose skip it. Matching the surrounding style does not count, and a dense house style does not override it.
+  - `unslop` on the final answer you hand the user: order it by the skill's _Final answers_ section, then one checklist pass, before your last message of the turn. Intermediate updates, progress notes and tool-adjacent prose skip it. Matching the surrounding style does not count, and a dense house style does not override it.
   - `cleanup` after code edits, before handoff.
   - `negative-space` when writing code that handles required data, network calls, file I/O, or parsing.
   - `code-writer` before any step that changes more than 20 lines of code, including the fix that ends a debugging session. The skill decides whether the worker writes it or you do.

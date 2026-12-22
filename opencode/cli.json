@@ -23,10 +23,9 @@
     "compaction_fold": true
   },
   "terminal": {
-    "title": true
+    "title": false
   },
   "plugins": [
-      "opencode-session-usage",
       "./plugins/ai-usage"
   ],
   "tabs": {

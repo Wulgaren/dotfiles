@@ -135,7 +135,7 @@ bindkey '^F' edit-command-line
 
 alias dt='cd ~/Coding/.dotfiles'
 alias coding='cd ~/Coding'
-alias researcher='cd ~/Coding/researcher && cmdc'
+alias researcher='cd ~/Coding/researcher && haiku'
 
 alias music-backup='~/Coding/scripts/mega/mega-sync-missing.sh'
 alias mega-search='~/Coding/scripts/mega/mega-search.sh'
@@ -144,7 +144,7 @@ alias insta-dl="~/Coding/insta-downloader/scripts/insta-dl-windows.sh"
 
 alias newrepo='bash ~/Coding/scripts/git/newrepo.sh'
 alias aiusage="$HOME/Coding/ai-usage/ai-usage"
-alias transfer='~/Coding/transferit/share'
+alias transfer='~/Coding/transferit/.venv/bin/python ~/Coding/transferit/share.py'
 
 # alias grep='rg -i'
 
@@ -233,12 +233,18 @@ alias chat='/Users/natios/Coding/test/ollama-chat/run.sh'
 # alias cmdc='deepseek'
 # Full-screen opencode has no --model flag, so create the session on the shared
 # service with the alias's model and attach the TUI to that session.
+# An optional first argument sets the thinking level: `opus high`, `cmd max`.
+# The last level wins, so it overrides an alias's own default.
 __opencode_with_model() {
-  local provider="${1%%/*}" id="${1#*/}" session
+  local provider="${1%%/*}" id="${1#*/}" variant session
   shift
+  while [[ "$1" == (low|medium|high|xhigh|max) ]]; do
+    variant="$1"
+    shift
+  done
   session=$("$HOME/Coding/opencode/packages/cli-rs/target/release/opencode-native" api POST /api/session \
-    -d "$(jq -nc --arg p "$provider" --arg m "$id" --arg d "$PWD" \
-      '{model:{providerID:$p,id:$m},location:{directory:$d}}')" |
+    -d "$(jq -nc --arg p "$provider" --arg m "$id" --arg v "$variant" --arg d "$PWD" \
+      '{model:({providerID:$p,id:$m} + if $v == "" then {} else {variant:$v} end),location:{directory:$d}}')" |
     jq -r '.data.id // empty')
   if [[ -z "$session" ]]; then
     print -u2 'opencode: could not create session'
@@ -248,7 +254,19 @@ __opencode_with_model() {
 }
 cmd() { __opencode_with_model commandcode/deepseek/deepseek-v4.1-flash "$@"; }
 cmdc() { __opencode_with_model commandcode/deepseek/deepseek-v4.1-flash "$@"; }
-claude() { __opencode_with_model claude-agent/opus "$@"; }
-opus() { __opencode_with_model anthropic/claude-opus-5-5 "$@"; }
+claude() { __opencode_with_model claude-agent/opus high "$@"; }
+opus() { __opencode_with_model anthropic/claude-opus-5-6 high "$@"; }
 haiku() { __opencode_with_model claude-agent/haiku "$@"; }
 alias oc='~/Coding/opencode/packages/cli-rs/target/release/opencode-native'
+
+# bun completions
+[ -s "/Users/natios/.bun/_bun" ] && source "/Users/natios/.bun/_bun"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
+# npm/node via bun
+alias npm='bun'
+alias npx='bunx'
+alias node='bun'
