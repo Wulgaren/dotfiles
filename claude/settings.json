@@ -10,7 +10,7 @@
       "Read(./.env.*)"
     ]
   },
-  "model": "opus",
+  "model": "haiku",
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "anthropic-skills:docs": "off",

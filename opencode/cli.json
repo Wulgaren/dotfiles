@@ -23,7 +23,8 @@
     "compaction_fold": true
   },
   "terminal": {
-    "title": false
+    "title": false,
+    "copy": "select"
   },
   "plugins": [
       "./plugins/ai-usage"

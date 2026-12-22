@@ -78,7 +78,7 @@ Workflow and tooling notes that transfer across projects. Add an entry here only
 
 When the user says _Windows_ (on Windows, the Windows machine, pull it on Windows), they mean the host reached through `rex -S Windows`.
 
-Every `rex -S HOST` call, `rex cp` included, needs a live session: `sid=$(rex -S HOST new --json | jq -r .session_id)`. Kill the sessions you opened when done: `rex -S HOST session kill "$sid"`.
+Every `rex -S HOST` call, `rex cp` included, needs a live session: `sid=$(rex -S HOST new --json | jq -r .session_id)`. Kill the sessions you opened when done: `rex -S HOST session kill "$sid"`. Always pass `--progress` to `rex cp`: the destination stays empty until the whole copy arrives, so without it a large copy looks frozen.
 
 One command: run it and read its block.
 
