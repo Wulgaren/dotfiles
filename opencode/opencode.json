@@ -83,6 +83,15 @@
     }
   },
   "providers": {
+    "claude-agent": {
+      "models": {
+        "claude-opus-5-6": {
+          "modelID": "claude-opus-5-6",
+          "name": "Claude Opus 5.6",
+          "releaseDate": "2026-12-21"
+        }
+      }
+    },
     "openai": {
       "identity": "codex",
       "settings": {
