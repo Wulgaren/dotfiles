@@ -114,7 +114,6 @@ alias pick='~/Coding/scripts/pick.sh'
 
 alias ai='~/Coding/scripts/ai/instant-ai.sh -g'
 
-alias discordo="$HOME/Coding/discordo-repo/discordo/discordo"
 alias music="~/Coding/Apple-Music-CLI-Player/src/am.sh np -t"
 alias am="~/Coding/Apple-Music-CLI-Player/src/am.sh"
 alias mega-cmd="/Applications/MEGAcmd.app/Contents/MacOS/MEGAcmdShell"
@@ -135,7 +134,7 @@ bindkey '^F' edit-command-line
 
 alias dt='cd ~/Coding/.dotfiles'
 alias coding='cd ~/Coding'
-alias researcher='cd ~/Coding/researcher && haiku'
+alias researcher='cd ~/Coding/researcher && cmdc'
 
 alias music-backup='~/Coding/scripts/mega/mega-sync-missing.sh'
 alias mega-search='~/Coding/scripts/mega/mega-search.sh'
@@ -222,7 +221,6 @@ alias summarize='~/Coding/scripts/ai/instant-ai.sh summarize'
 alias internet_listeners='~/Coding/scripts/ai/instant-ai.sh listeners'
 alias most_cpu_usage='~/Coding/scripts/ai/instant-ai.sh cpu'
 
-alias concord='~/Coding/concord/target/release/concord'
 export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
 export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
 
@@ -254,8 +252,8 @@ __opencode_with_model() {
 }
 cmd() { __opencode_with_model commandcode/deepseek/deepseek-v4.1-flash "$@"; }
 cmdc() { __opencode_with_model commandcode/deepseek/deepseek-v4.1-flash "$@"; }
-claude() { __opencode_with_model claude-agent/opus high "$@"; }
-opus() { __opencode_with_model anthropic/claude-opus-5-6 high "$@"; }
+claude() { __opencode_with_model claude-agent/opus medium "$@"; }
+opus() { __opencode_with_model anthropic/claude-opus-5-6 medium "$@"; }
 haiku() { __opencode_with_model claude-agent/haiku "$@"; }
 alias oc='~/Coding/opencode/packages/cli-rs/target/release/opencode-native'
 

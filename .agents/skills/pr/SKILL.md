@@ -28,4 +28,6 @@ The two words mean different things:
 
 5. **Push and open.** `git push -u origin <branch>`, then `gh pr create --repo <target> --base <base> --head <head>` with a body covering problem, cause, fix and testing, including what was not tested. `gh` can print noise on success, so confirm with `gh pr list --repo <target> --head <branch>`. Done when the PR URL is in hand.
 
-6. **Restore the user's tree.** Switch back to the branch the user was on. If the change was uncommitted there, put it back uncommitted: `git cherry-pick -n <branch> && git restore --staged .`. Done when `git status` matches what it was before step 3.
+6. **Remove the worktree.** Only if the PR branch was checked out in a worktree you created. From the main checkout, `git worktree remove <path>`. The branch keeps the commits, and the PR holds them on the remote. Done when `git worktree list` no longer shows the path. If git refuses because of uncommitted or untracked files, stop and list them; use `--force` only when the user asks.
+
+7. **Restore the user's tree.** Switch back to the branch the user was on. If the change was uncommitted there, put it back uncommitted: `git cherry-pick -n <branch> && git restore --staged .`. Done when `git status` matches what it was before step 3.

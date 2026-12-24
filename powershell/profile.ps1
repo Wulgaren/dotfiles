@@ -68,8 +68,7 @@ function global:__Have { param($p) return (Test-Path -LiteralPath $p) }
 
 function global:coding { Set-Location -LiteralPath $env:CODING }
 function global:repo   { Set-Location -LiteralPath $env:REPOS }
-# Haiku on Claude Agent for now; see the haiku alias under opencode.
-function global:researcher { Set-Location -LiteralPath (Join-Path $env:CODING 'researcher'); haiku @args }
+function global:researcher { Set-Location -LiteralPath (Join-Path $env:CODING 'researcher'); cmdc @args }
 
 # Same as music-catchifier.sh: the launcher with no arguments, the CLI with them.
 # Runs from the project folder and returns you to where you were.

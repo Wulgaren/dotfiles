@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { For, type JSX } from "solid-js"
+import { createSignal, For, Show, type JSX } from "solid-js"
 import { Plugin } from "@opencode/plugin/tui"
 import {
   parseUsageOutput,
@@ -154,11 +154,9 @@ function Section(props: { section: UsageSection; theme: Theme }): JSX.Element {
 }
 
 /**
- * Sidebar widget. Deliberately stateless: every value comes from one immutable
- * snapshot taken at mount time, because the packaged CLI repaints a plugin's
- * initial frame but not later signal updates (anomalyco/opencode#39986).
- * `setup` remounts the slot with a fresh snapshot when data changes, which is
- * a fresh initial paint.
+ * Sidebar widget for one immutable snapshot. `setup` registers its slot once and
+ * swaps snapshots through a signal. Don't dispose and re-add the slot to refresh:
+ * opencode-native leaves a blank row in the sidebar for every disposed slot.
  */
 function UsageWidget(props: { state: WidgetState; theme: Theme }): JSX.Element {
   const theme = props.theme
@@ -184,18 +182,15 @@ function UsageWidget(props: { state: WidgetState; theme: Theme }): JSX.Element {
 export default Plugin.define({
   id: "ai-usage",
   setup: (ctx) => {
-    let last: WidgetState = { status: "loading" }
-    let disposeWidget: (() => void) | null = null
-
-    function paint(): void {
-      disposeWidget?.()
-      disposeWidget = null
-      const snapshot = last
-      disposeWidget = ctx.ui.slot({
-        append: "sidebar.content",
-        render: () => <UsageWidget state={snapshot} theme={ctx.theme} />,
-      })
-    }
+    const [state, setState] = createSignal<WidgetState>({ status: "loading" })
+    const disposeWidget = ctx.ui.slot({
+      append: "sidebar.content",
+      render: () => (
+        <Show when={state()} keyed>
+          {(snapshot) => <UsageWidget state={snapshot} theme={ctx.theme} />}
+        </Show>
+      ),
+    })
 
     // Guards against out-of-order results: a slow fetch finishing after a newer
     // one, or after cleanup, is discarded.
@@ -218,13 +213,13 @@ export default Plugin.define({
           announced = message
           ctx.ui.toast.show({ variant: "error", title: "ai-usage", message, duration: 6000 })
         }
+        const last = state()
         const sections = last.status === "ok" || last.status === "error" ? last.sections : undefined
         next = { status: "error", error: message, sections }
       }
 
       if (current !== generation) return
-      last = next
-      paint()
+      setState(next)
     }
 
     const disposeCommands = ctx.ui.slot({
@@ -232,14 +227,13 @@ export default Plugin.define({
       render: () => <CommandHost keymap={ctx.keymap} refresh={() => void refresh()} />,
     })
 
-    paint()
     void refresh()
     const timer = setInterval(() => void refresh(), REFRESH_MS)
 
     return () => {
       generation++
       clearInterval(timer)
-      disposeWidget?.()
+      disposeWidget()
       disposeCommands()
     }
   },
